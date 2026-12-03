@@ -74,7 +74,13 @@ $homeAfterLogin = Invoke-WebRequest `
     } `
     -UseBasicParsing `
     -TimeoutSec 10
-Assert-True ($homeAfterLogin.Content -match "user-chip") "active user can log in"
+Assert-True ($homeAfterLogin.Content -match "personal-link") "active user can log in"
+
+$accountPage = Invoke-WebRequest -Uri "$BaseUrl/account" -WebSession $session -UseBasicParsing -TimeoutSec 10
+Assert-True ($accountPage.StatusCode -eq 200) "account page is available"
+Assert-True ($accountPage.Content -match 'href="/account/contact"') "account page links to contact editing"
+Assert-True ($accountPage.Content -match 'href="/health"') "account page links to environment check"
+Assert-True ($accountPage.Content -match 'action="/logout"') "account page contains logout"
 
 $createPage = Invoke-WebRequest -Uri "$BaseUrl/posts/new" -WebSession $session -UseBasicParsing -TimeoutSec 10
 Assert-True ($createPage.Content -match 'class="back-link" href="/"') "create page renders back navigation"
@@ -83,7 +89,7 @@ $editPage = Invoke-WebRequest -Uri "$BaseUrl/posts/1/edit" -WebSession $session 
 Assert-True ($editPage.Content -match 'class="back-link" href="/posts/1"') "edit page returns to post detail"
 
 $contactPage = Invoke-WebRequest -Uri "$BaseUrl/account/contact" -WebSession $session -UseBasicParsing -TimeoutSec 10
-Assert-True ($contactPage.Content -match 'class="back-link" href="/"') "contact page renders back navigation"
+Assert-True ($contactPage.Content -match 'class="back-link" href="/account"') "contact page returns to account"
 
 $claimPage = Invoke-WebRequest -Uri "$BaseUrl/claims/1" -WebSession $session -UseBasicParsing -TimeoutSec 10
 Assert-True ($claimPage.Content -match 'class="back-link" href="/posts/1/claims"') "owner claim detail returns to claim inbox"
@@ -94,7 +100,7 @@ Assert-True ($claimContactPage.Content -match 'class="back-link" href="/claims/1
 $reportsPage = Invoke-WebRequest -Uri "$BaseUrl/admin/reports" -WebSession $session -UseBasicParsing -TimeoutSec 10
 Assert-True ($reportsPage.Content -match 'class="back-link" href="/"') "admin reports renders back navigation"
 
-$logoutCsrf = [regex]::Match($homeAfterLogin.Content, 'name="_csrf" value="([^"]+)"').Groups[1].Value
+$logoutCsrf = [regex]::Match($accountPage.Content, 'name="_csrf" value="([^"]+)"').Groups[1].Value
 $logoutPage = Invoke-WebRequest `
     -Uri "$BaseUrl/logout" `
     -Method Post `

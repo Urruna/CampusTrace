@@ -1,8 +1,8 @@
 # CampusTrace Baseline 实施框架
 
-> 项目名称：CampusTrace  
-> 项目定位：A Secure Campus Lost-and-Found System  
-> 当前目标：完成可运行、可复现、可分工的 baseline，暂不实现 hardened  
+> 项目名称：CampusTrace
+> 项目定位：A Secure Campus Lost-and-Found System
+> 当前目标：完成可运行、可复现、可分工的 baseline，暂不实现 hardened
 > 依据：[W08 失物招领网站方案](W08失物招领网站.md) 与 [2026 软件安全大作业](2026软件安全大作业.pdf)
 
 ## 1. 文档目的
@@ -61,27 +61,27 @@ baseline 不是半成品。它必须先完整跑通业务，再保留少量经�
 
 帖子状态：
 
-| 状态 | 含义 |
-| --- | --- |
-| `open` | 正常开放 |
+| 状态         | 含义             |
+| ------------ | ---------------- |
+| `open`     | 正常开放         |
 | `resolved` | 发布者已标记解决 |
-| `removed` | 管理员下架 |
+| `removed`  | 管理员下架       |
 
 认领申请状态：
 
-| 状态 | 含义 |
-| --- | --- |
-| `pending` | 等待发布者处理 |
-| `approved` | 当前有效获批 |
-| `rejected` | 已拒绝 |
-| `revoked` | 曾批准后被撤回或被新批准替换 |
+| 状态         | 含义                         |
+| ------------ | ---------------------------- |
+| `pending`  | 等待发布者处理               |
+| `approved` | 当前有效获批                 |
+| `rejected` | 已拒绝                       |
+| `revoked`  | 曾批准后被撤回或被新批准替换 |
 
 举报状态：
 
-| 状态 | 含义 |
-| --- | --- |
-| `pending` | 等待管理员处理 |
-| `resolved` | 已处理并产生处置结果 |
+| 状态          | 含义                 |
+| ------------- | -------------------- |
+| `pending`   | 等待管理员处理       |
+| `resolved`  | 已处理并产生处置结果 |
 | `dismissed` | 审核后不采取下架措施 |
 
 ## 3. 技术方案
@@ -169,15 +169,15 @@ CampusTrace/
 
 ### 4.1 核心表
 
-| 表 | 关键字段 | 用途 |
-| --- | --- | --- |
-| `users` | `id`, `username`, `password_hash`, `role`, `contact_text`, `activated_at`, `created_at` | 用户、角色、激活状态和模拟联系方式 |
-| `invite_codes` | `id`, `code_hash`, `expires_at`, `used_by`, `used_at` | 一次性邀请码 |
-| `posts` | `id`, `owner_id`, `post_type`, `title`, `description`, `category`, `location`, `status`, `current_image_id`, `created_at`, `updated_at` | 寻物/招领信息 |
-| `post_images` | `id`, `post_id`, `storage_name`, `mime_type`, `file_size`, `width`, `height`, `created_at` | 图片元数据 |
-| `claims` | `id`, `post_id`, `requester_id`, `reason`, `clue`, `status`, `decided_by`, `decided_at`, `created_at` | 认领申请和授权状态 |
-| `reports` | `id`, `post_id`, `reporter_id`, `reason`, `status`, `handled_by`, `handled_at`, `created_at` | 举报与处理 |
-| `audit_events` | `id`, `actor_id`, `action`, `target_type`, `target_id`, `result`, `created_at` | 最小审计记录 |
+| 表               | 关键字段                                                                                                                                                      | 用途                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `users`        | `id`, `username`, `password_hash`, `role`, `contact_text`, `activated_at`, `created_at`                                                         | 用户、角色、激活状态和模拟联系方式 |
+| `invite_codes` | `id`, `code_hash`, `expires_at`, `used_by`, `used_at`                                                                                               | 一次性邀请码                       |
+| `posts`        | `id`, `owner_id`, `post_type`, `title`, `description`, `category`, `location`, `status`, `current_image_id`, `created_at`, `updated_at` | 寻物/招领信息                      |
+| `post_images`  | `id`, `post_id`, `storage_name`, `mime_type`, `file_size`, `width`, `height`, `created_at`                                                    | 图片元数据                         |
+| `claims`       | `id`, `post_id`, `requester_id`, `reason`, `clue`, `status`, `decided_by`, `decided_at`, `created_at`                                       | 认领申请和授权状态                 |
+| `reports`      | `id`, `post_id`, `reporter_id`, `reason`, `status`, `handled_by`, `handled_at`, `created_at`                                                  | 举报与处理                         |
+| `audit_events` | `id`, `actor_id`, `action`, `target_type`, `target_id`, `result`, `created_at`                                                                  | 最小审计记录                       |
 
 ### 4.2 约束要求
 
@@ -647,3 +647,41 @@ tests/                    测试脚本、固定样本和结果
 - 迁移指南已经补充，但脚本中的 PHPStudy 默认路径仍可能需要按测试电脑修改。
 - hardened 版本尚未开始，不能提前混入 baseline。
 
+## 修改建议
+
+* 去掉页面中的 Baseline 和风险编号（成员2和3）
+
+  * 建议保留的位置
+    * PHP 代码注释。
+    * `docs/test-matrix.md`。
+    * 项目报告和答辩材料。
+    * 内部测试页面或 `/health`。
+* 增加查看“我的帖子”功能（成员2）
+
+  * 查询 `WHERE owner_id = 当前用户 ID`
+  * 显示 `open`、`resolved`、`removed` 状态
+  * 提供编辑、认领管理、标记已解决入口
+  * 不能看到其他用户的帖子
+  * 管理员不应因为角色为管理员就在“我的帖子”中看到全部帖子，除非明确增加“全部帖子管理”
+  * 整合负责人负责：在共享的 public/index.php 中增加路由；在导航栏中增加“我的帖子”入口；合并后进行回归测试。
+* 支持多图片（成员3）
+
+  * 从每个帖子一张图片变为多图片：需要修改数据库对应的`post-image` 表的引用逻辑，需要定义多张图片的处理逻辑，安全测试会变得更复杂以及UI工作量
+  * 可以具体了解实现该功能的工作量，作出权衡
+* 增加删除图片（成员3）
+
+  * 检查当前用户是否为帖子所有者
+  * 清除 `posts.current_image_id`。
+  * 删除存储文件。
+  * 删除 `post_images` 元数据。
+  * 处理文件删除失败。
+  * 更新图片模块测试。
+  * 让旧图片地址失效或按 baseline 规则保留风险行为。
+* 返回按钮（整合负责人）
+
+  * 整合负责人在 `layout.php` 或公共组件中加入统一样式。
+  * 不使用简单的 `history.back()`，而是明确返回页面。
+  * 每个页面明确显示“返回列表”“返回帖子”“返回申请列表”。
+* 双页面刷新
+
+  * 改变测试方式（用不用浏览器或者同一浏览器不同url）

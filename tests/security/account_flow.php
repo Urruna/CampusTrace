@@ -205,7 +205,7 @@ try {
         'id' => '1',
         'contact_text' => 'updated-contact@example.test',
     ]);
-    assert_test($page['status'] === 302 && $page['location'] === '/account/contact', 'contact update redirects');
+    assert_test($page['status'] === 302 && $page['location'] === '/account', 'contact update redirects');
 
     $page = $client->request('/account/contact');
     assert_test(strpos($page['body'], 'updated-contact@example.test') !== false, 'updated contact is persisted');

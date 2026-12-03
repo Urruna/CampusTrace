@@ -89,6 +89,11 @@ try {
         return;
     }
 
+    if ($method === 'GET' && $path === '/account') {
+        $auth->showAccount();
+        return;
+    }
+
     if ($method === 'GET' && $path === '/posts/new') {
         new_post_controller()->createForm();
         return;

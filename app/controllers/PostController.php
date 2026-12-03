@@ -177,6 +177,17 @@ final class PostController
             return;
         }
 
+        if ((int) $post['owner_id'] === (int) $user['id']) {
+            http_response_code(403);
+            render('errors/403', [
+                'title' => '不能举报自己的帖子',
+                'message' => '帖子发布者不能举报自己发布的内容。',
+                'backUrl' => '/posts/' . $id,
+                'backLabel' => '返回帖子详情',
+            ]);
+            return;
+        }
+
         $reason = request_string($_POST, 'reason') ?? '';
         $errors = [];
         if ($reason === '') {

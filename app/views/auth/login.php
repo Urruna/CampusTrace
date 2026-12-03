@@ -4,8 +4,8 @@ declare(strict_types=1);
 ?>
 <section class="auth-layout">
     <div class="panel auth-copy">
-        <p class="eyebrow">CampusTrace</p>
-        <h1>找回物品，也保护信息。</h1>
+        <p class="eyebrow">校园失物招领</p>
+        <h1>让每一件遗失，都有归航</h1>
         <p>登录后可以管理本人发布的记录和模拟联系方式。认领线索与联系方式只在获得授权后开放。</p>
     </div>
 

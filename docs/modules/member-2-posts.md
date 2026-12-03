@@ -17,7 +17,7 @@
 | GET | `/posts/{id}/edit` | 编辑页 | baseline 只检查已激活登录（R05） |
 | POST | `/posts/{id}/edit` | 保存编辑 | baseline 不校验帖子归属（R05） |
 | POST | `/posts/{id}/resolve` | 标记已解决 | 只允许发布者 |
-| POST | `/posts/{id}/reports` | 提交举报 | 允许重复举报（R10） |
+| POST | `/posts/{id}/reports` | 提交举报 | 发布者不能举报本人帖子；仍允许重复举报（R10） |
 | GET | `/admin/reports` | 举报列表和处理入口 | baseline 只检查已激活登录（R10） |
 | POST | `/admin/posts/{id}/remove` | 下架帖子 | baseline 不校验管理员角色（R10） |
 
@@ -52,7 +52,7 @@ tests/security/test_posts.php
 - `description`：必填，最多 10000 个字符。
 - `category`：必填，最多 40 个字符。
 - `location`：必填，最多 120 个字符。
-- 举报 `reason`：必填，最多 500 个字符。
+- 举报 `reason`：必填，最多 500 个字符；帖子发布者提交举报时返回 403。
 
 成功写操作返回 302 并跳转到详情或举报列表；字段错误返回 422；不存在或已下架的帖子返回 404；非发布者结帖返回 403。
 

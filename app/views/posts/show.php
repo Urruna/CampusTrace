@@ -49,7 +49,7 @@ declare(strict_types=1);
     </div>
 </article>
 
-<?php if ($canUseFeatures): ?>
+<?php if ($canUseFeatures && !$isOwner): ?>
     <section class="panel report-panel">
         <h2>举报此帖子</h2>
         <p class="hint">举报不会直接改变帖子状态，管理员会按提交记录进行复核。</p>

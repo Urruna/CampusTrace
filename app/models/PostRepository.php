@@ -46,7 +46,9 @@ final class PostRepository
             $params[] = $status;
         }
 
-        $sql .= ' ORDER BY p.created_at DESC, p.id DESC LIMIT 100';
+        $sql .= ' ORDER BY CASE WHEN p.status = "open" THEN 0 ELSE 1 END,
+                         p.created_at DESC, p.id DESC
+                  LIMIT 100';
         $stmt = $this->db->prepare($sql);
         if ($types !== '') {
             $stmt->bind_param($types, ...$params);

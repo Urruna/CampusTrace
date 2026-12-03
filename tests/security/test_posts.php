@@ -214,6 +214,20 @@ try {
         'POST-01 关键词、类型和状态筛选',
         'status=' . $search['status']
     );
+    check(
+        strpos($search['body'], 'status-open') === false,
+        '失物大厅不显示开放状态标签',
+        'unexpected status-open badge'
+    );
+
+    $selfReport = $alice->post('/posts/' . $postId . '/reports', [
+        'reason' => 'SELF-REPORT-' . $stamp,
+    ]);
+    check(
+        $selfReport['status'] === 403,
+        '发布者不能举报自己的帖子',
+        'status=' . $selfReport['status']
+    );
 
     $ownerEditTitle = $createTitle . '-OWNER';
     $ownerEdit = $alice->post('/posts/' . $postId . '/edit', [
@@ -251,6 +265,14 @@ try {
         && strpos($resolvedDetail['body'], '已解决') !== false,
         '发布者标记已解决并保持公开可见',
         'status=' . $ownerResolve['status']
+    );
+    $resolvedListing = $alice->get('/?q=' . rawurlencode($stamp));
+    check(
+        $resolvedListing['status'] === 200
+        && strpos($resolvedListing['body'], 'post-card-resolved') !== false
+        && strpos($resolvedListing['body'], 'resolved-stamp') !== false,
+        '失物大厅用独立样式展示已解决帖子',
+        'status=' . $resolvedListing['status']
     );
     $resolvedOwnerPosts = $alice->get('/posts/mine');
     check(

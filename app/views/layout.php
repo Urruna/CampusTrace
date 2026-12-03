@@ -1,41 +1,49 @@
 <?php
 
 declare(strict_types=1);
+
+$requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$currentPath = is_string($requestPath) ? rtrim($requestPath, '/') : '/';
+$currentPath = $currentPath === '' ? '/' : $currentPath;
+$lostHallActive = $currentPath === '/'
+    || preg_match('#^/posts/\d+$#', $currentPath) === 1;
+$publishActive = $currentPath === '/posts/new';
+$loginActive = in_array($currentPath, ['/login', '/register', '/activate'], true);
+$personalPageActive = in_array($currentPath, ['/account', '/account/contact', '/health'], true);
 ?>
 <!doctype html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= h($title) ?> - CampusTrace</title>
+    <title><?= h($title) ?> - 校园失物招领</title>
     <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
 <header class="site-header">
     <div class="header-inner">
         <a class="brand" href="/">
-            <span class="brand-mark">CT</span>
-            <span>
-                <strong>CampusTrace</strong>
-                <small>A Secure Campus Lost-and-Found System</small>
+            <span class="brand-title">
+                <strong>校园失物招领</strong>
+                <span class="brand-en">CAMPUS LOST AND FOUND</span>
             </span>
         </a>
         <nav class="site-nav" aria-label="主导航">
-            <a href="/">失物大厅</a>
-            <a href="/health">环境检查</a>
+            <a href="/posts/new" class="<?= $publishActive ? 'is-active' : '' ?>"
+               <?= $publishActive ? 'aria-current="page"' : '' ?>>发布信息</a>
+            <a href="/" class="<?= $lostHallActive ? 'is-active' : '' ?>"
+               <?= $lostHallActive ? 'aria-current="page"' : '' ?>>失物大厅</a>
             <?php if ($currentUser): ?>
-                <span class="user-chip"><?= h($currentUser['username']) ?></span>
-                <a href="/account/contact">联系方式</a>
-                <a href="/posts/mine">我的帖子</a>
-                <?php if ($currentUser['role'] === 'admin'): ?>
-                    <a href="/admin/reports">举报审核</a>
-                <?php endif; ?>
-                <form method="post" action="/logout" class="inline-form">
-                    <?= csrf_field() ?>
-                    <button type="submit" class="link-button">退出</button>
-                </form>
+                <a href="/posts/mine" class="<?= $currentPath === '/posts/mine' ? 'is-active' : '' ?>"
+                   <?= $currentPath === '/posts/mine' ? 'aria-current="page"' : '' ?>>我的帖子</a>
+                <a href="/account"
+                   class="personal-link<?= $personalPageActive ? ' is-active' : '' ?>"
+                   <?= $personalPageActive ? 'aria-current="page"' : '' ?>>
+                    <?= h($currentUser['username']) ?>
+                </a>
             <?php else: ?>
-                <a href="/login">登录</a>
+                <a href="/login" class="<?= $loginActive ? 'is-active' : '' ?>"
+                   <?= $loginActive ? 'aria-current="page"' : '' ?>>登录</a>
             <?php endif; ?>
         </nav>
     </div>
@@ -58,7 +66,7 @@ declare(strict_types=1);
 
 <footer class="site-footer">
     <div class="footer-inner">
-        CampusTrace 课程项目 · 仅使用模拟数据和本地环境
+        校园失物招领课程项目 · 仅使用模拟数据和本地环境
     </div>
 </footer>
 </body>

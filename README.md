@@ -103,6 +103,7 @@ CampusTrace!Demo2026
 | GET | `/health` | 已实现环境检查 |
 | GET/POST | `/register` | 已实现 |
 | GET/POST | `/activate` | 已实现 |
+| GET | `/account` | 已实现个人主页、联系方式摘要、环境检查和退出入口 |
 | GET/POST | `/account/contact` | 已实现，仅本人可修改 |
 | GET | `/posts/mine` | 已实现，仅显示当前用户的帖子 |
 | GET/POST | `/posts/new` | 已实现 |

@@ -183,6 +183,17 @@ final class AuthController
         render('account/contact', [
             'title' => '联系方式',
             'user' => $user,
+            'backUrl' => '/account',
+            'backLabel' => '返回个人主页',
+        ]);
+    }
+
+    public function showAccount(): void
+    {
+        $user = require_active_user();
+        render('account/index', [
+            'title' => '个人主页',
+            'user' => $user,
             'backUrl' => '/',
             'backLabel' => '返回失物大厅',
         ]);
@@ -202,8 +213,8 @@ final class AuthController
                 'title' => '联系方式',
                 'user' => array_merge($user, ['contact_text' => $contactText]),
                 'error' => $e->getMessage(),
-                'backUrl' => '/',
-                'backLabel' => '返回失物大厅',
+                'backUrl' => '/account',
+                'backLabel' => '返回个人主页',
             ]);
             return;
         } catch (Throwable $e) {
@@ -219,7 +230,7 @@ final class AuthController
         }
 
         set_flash('success', '联系方式已更新。');
-        redirect('/account/contact');
+        redirect('/account');
     }
 }
 
