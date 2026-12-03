@@ -26,6 +26,7 @@ declare(strict_types=1);
             <?php if ($currentUser): ?>
                 <span class="user-chip"><?= h($currentUser['username']) ?></span>
                 <a href="/account/contact">联系方式</a>
+                <a href="/posts/mine">我的帖子</a>
                 <?php if ($currentUser['role'] === 'admin'): ?>
                     <a href="/admin/reports">举报审核</a>
                 <?php endif; ?>

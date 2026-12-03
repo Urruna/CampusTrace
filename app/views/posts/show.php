@@ -52,6 +52,7 @@ declare(strict_types=1);
 <?php if ($canUseFeatures): ?>
     <section class="panel report-panel">
         <h2>举报此帖子</h2>
+        <p class="hint">举报不会直接改变帖子状态，管理员会按提交记录进行复核。</p>
         <?php if (!empty($reportErrors['reason'])): ?>
             <div class="notice notice-error"><?= h($reportErrors['reason']) ?></div>
         <?php endif; ?>

@@ -104,6 +104,7 @@ CampusTrace!Demo2026
 | GET/POST | `/register` | 已实现 |
 | GET/POST | `/activate` | 已实现 |
 | GET/POST | `/account/contact` | 已实现，仅本人可修改 |
+| GET | `/posts/mine` | 已实现，仅显示当前用户的帖子 |
 | GET/POST | `/posts/new` | 已实现 |
 | GET/POST | `/posts/{id}/edit` | 成员 2 已实现，保留 R05 |
 | POST | `/posts/{id}/resolve` | 成员 2 已实现，仅发布者可结帖 |
