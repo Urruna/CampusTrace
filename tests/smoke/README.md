@@ -8,5 +8,15 @@
 4. 首页只显示开放和已解决帖子。
 5. 关键词与类型筛选正常。
 6. 登录后可以退出。
-7. 待实现模块返回统一的 501 页面。
+7. 游客访问发帖页面时跳转登录。
+8. 环境检查、登录、帖子详情、发布、编辑、联系方式、认领和管理员页面显示正确的返回导航。
+
+账号模块完整测试在虚拟机中运行：
+
+```powershell
+C:\phpstudy_pro\Extensions\php\php7.3.4nts\php.exe `
+  C:\phpstudy_pro\WWW\CampusTrace\tests\security\account_flow.php
+```
+
+该脚本会创建一个临时用户和临时邀请码，测试结束后自动清理。
 

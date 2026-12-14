@@ -1,8 +1,8 @@
 # CampusTrace Baseline 实施框架
 
-> 项目名称：CampusTrace  
-> 项目定位：A Secure Campus Lost-and-Found System  
-> 当前目标：完成可运行、可复现、可分工的 baseline，暂不实现 hardened  
+> 项目名称：CampusTrace
+> 项目定位：A Secure Campus Lost-and-Found System
+> 当前目标：完成可运行、可复现、可分工的 baseline，暂不实现 hardened
 > 依据：[W08 失物招领网站方案](W08失物招领网站.md) 与 [2026 软件安全大作业](2026软件安全大作业.pdf)
 
 ## 1. 文档目的
@@ -27,7 +27,7 @@ baseline 不是半成品。它必须先完整跑通业务，再保留少量经�
 | --- | --- | --- |
 | 账号 | 注册、邀请码激活、登录、退出、普通用户/管理员角色 | 完成正常流程 |
 | 帖子 | 发布寻物或招领帖、列表、关键词检索、类别/状态筛选、详情、编辑本人帖子、标记已解决 | 完成正常流程 |
-| 图片 | 每帖上传一张 JPEG 或 PNG、预览、公开显示、替换图片 | 完成正常流程，保留受控的图片安全缺口 |
+| 图片 | 每帖保存多张 JPEG/PNG、封面、详情相册、追加与删除 | 完成正常流程，保留受控的图片安全缺口 |
 | 联系 | 提交认领申请、查看本人申请、发布者批准/拒绝/撤回、获批申请人查看模拟联系方式 | 完成正常流程，保留授权校验缺口 |
 | 审核 | 激活用户举报、管理员查看举报、下架帖子 | 完成最小流程 |
 | 审计 | 记录与帖子状态、认领审批、举报处理相关的关键事件 | 完成最小记录 |
@@ -61,27 +61,27 @@ baseline 不是半成品。它必须先完整跑通业务，再保留少量经�
 
 帖子状态：
 
-| 状态 | 含义 |
-| --- | --- |
-| `open` | 正常开放 |
+| 状态         | 含义             |
+| ------------ | ---------------- |
+| `open`     | 正常开放         |
 | `resolved` | 发布者已标记解决 |
-| `removed` | 管理员下架 |
+| `removed`  | 管理员下架       |
 
 认领申请状态：
 
-| 状态 | 含义 |
-| --- | --- |
-| `pending` | 等待发布者处理 |
-| `approved` | 当前有效获批 |
-| `rejected` | 已拒绝 |
-| `revoked` | 曾批准后被撤回或被新批准替换 |
+| 状态         | 含义                         |
+| ------------ | ---------------------------- |
+| `pending`  | 等待发布者处理               |
+| `approved` | 当前有效获批                 |
+| `rejected` | 已拒绝                       |
+| `revoked`  | 曾批准后被撤回或被新批准替换 |
 
 举报状态：
 
-| 状态 | 含义 |
-| --- | --- |
-| `pending` | 等待管理员处理 |
-| `resolved` | 已处理并产生处置结果 |
+| 状态          | 含义                 |
+| ------------- | -------------------- |
+| `pending`   | 等待管理员处理       |
+| `resolved`  | 已处理并产生处置结果 |
 | `dismissed` | 审核后不采取下架措施 |
 
 ## 3. 技术方案
@@ -126,19 +126,22 @@ CampusTrace/
 │     ├─ layout.php
 │     ├─ auth/
 │     ├─ posts/
+│     ├─ account/
 │     ├─ claims/
-│     └─ admin/
+│     ├─ admin/
+│     └─ health/
 ├─ public/
 │  ├─ index.php
 │  └─ assets/
-│     ├─ app.css
-│     └─ app.js
+│     └─ app.css
 ├─ database/
 │  ├─ 01_schema.sql
 │  ├─ 02_seed.sql
 │  └─ 99_reset.sql
 ├─ storage/
-│  └─ baseline_images/
+│  ├─ baseline_images/
+│  ├─ logs/
+│  └─ run/
 ├─ tests/
 │  ├─ smoke/
 │  ├─ security/
@@ -149,7 +152,7 @@ CampusTrace/
    └─ modules/
 ```
 
-`public/` 是唯一允许被 Apache 访问的应用目录。`storage/` 必须位于站点根目录之外，并加入 `.gitignore`。
+`public/` 是唯一允许被 Nginx 访问的应用目录。`storage/` 必须位于站点根目录之外，并加入 `.gitignore`。
 
 ### 3.3 配置与数据
 
@@ -166,15 +169,15 @@ CampusTrace/
 
 ### 4.1 核心表
 
-| 表 | 关键字段 | 用途 |
-| --- | --- | --- |
-| `users` | `id`, `username`, `password_hash`, `role`, `contact_text`, `activated_at`, `created_at` | 用户、角色、激活状态和模拟联系方式 |
-| `invite_codes` | `id`, `code_hash`, `expires_at`, `used_by`, `used_at` | 一次性邀请码 |
-| `posts` | `id`, `owner_id`, `post_type`, `title`, `description`, `category`, `location`, `status`, `current_image_id`, `created_at`, `updated_at` | 寻物/招领信息 |
-| `post_images` | `id`, `post_id`, `storage_name`, `mime_type`, `file_size`, `width`, `height`, `created_at` | 图片元数据 |
-| `claims` | `id`, `post_id`, `requester_id`, `reason`, `clue`, `status`, `decided_by`, `decided_at`, `created_at` | 认领申请和授权状态 |
-| `reports` | `id`, `post_id`, `reporter_id`, `reason`, `status`, `handled_by`, `handled_at`, `created_at` | 举报与处理 |
-| `audit_events` | `id`, `actor_id`, `action`, `target_type`, `target_id`, `result`, `created_at` | 最小审计记录 |
+| 表               | 关键字段                                                                                                                                                      | 用途                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `users`        | `id`, `username`, `password_hash`, `role`, `contact_text`, `activated_at`, `created_at`                                                         | 用户、角色、激活状态和模拟联系方式 |
+| `invite_codes` | `id`, `code_hash`, `expires_at`, `used_by`, `used_at`                                                                                               | 一次性邀请码                       |
+| `posts`        | `id`, `owner_id`, `post_type`, `title`, `description`, `category`, `location`, `status`, `current_image_id`, `created_at`, `updated_at` | 寻物/招领信息                      |
+| `post_images`  | `id`, `post_id`, `storage_name`, `mime_type`, `file_size`, `width`, `height`, `created_at`                                                    | 图片元数据                         |
+| `claims`       | `id`, `post_id`, `requester_id`, `reason`, `clue`, `status`, `decided_by`, `decided_at`, `created_at`                                       | 认领申请和授权状态                 |
+| `reports`      | `id`, `post_id`, `reporter_id`, `reason`, `status`, `handled_by`, `handled_at`, `created_at`                                                  | 举报与处理                         |
+| `audit_events` | `id`, `actor_id`, `action`, `target_type`, `target_id`, `result`, `created_at`                                                                  | 最小审计记录                       |
 
 ### 4.2 约束要求
 
@@ -195,7 +198,8 @@ CampusTrace/
 | 发布帖子 | 拒绝 | 拒绝 | 允许 | 允许 | 允许 |
 | 编辑自己的帖子 | 拒绝 | 拒绝 | 允许 | 允许 | 不默认允许 |
 | 编辑他人帖子 | 拒绝 | 拒绝 | 拒绝 | 拒绝 | 不默认允许 |
-| 上传/替换图片 | 拒绝 | 拒绝 | 仅本人帖子 | 仅本人帖子 | 不默认允许 |
+| 上传/追加图片 | 拒绝 | 拒绝 | 仅本人帖子 | 仅本人帖子 | 不默认允许 |
+| 删除帖子图片 | 拒绝 | 拒绝 | 仅本人帖子 | 仅本人帖子 | 不默认允许 |
 | 提交认领 | 拒绝 | 拒绝 | 允许 | 自己不能认领自己的帖子 | 允许 |
 | 处理认领 | 拒绝 | 拒绝 | 拒绝 | 仅本人帖子 | 拒绝 |
 | 阅读联系方式 | 拒绝 | 拒绝 | 仅获批申请人 | 可查看本人联系方式 | 无自动读取权 |
@@ -212,7 +216,7 @@ CampusTrace/
 | --- | --- | --- |
 | R01 | 图片只检查扩展名，不验证真实内容 | 检查真实类型、大小、尺寸、可解码性 |
 | R02 | 公开接口直接返回原始图片 | 重新编码公开图并清理敏感元数据 |
-| R04 | 图片接口只按图片编号查询，换图后旧图仍可读取 | 校验帖子状态和当前图片引用 |
+| R04 | 图片接口只按图片编号查询，不校验帖子状态或图片有效性；下架帖子的图片仍可直接读取 | 校验帖子状态、图片归属和有效引用 |
 | R05 | 编辑和换图入口只检查登录 | 服务端检查帖子所有者 |
 | R06 | 已登录用户读取联系方式时不核对认领授权 | 绑定申请人、帖子和 approved 状态 |
 | R07 | 联系方式可能进入公开响应或旧入口 | 字段白名单、独立受控入口、禁止缓存 |
@@ -243,7 +247,8 @@ CampusTrace/
 | GET/POST | `/posts/new` | 发布帖子 | 成员 2 |
 | GET/POST | `/posts/{id}/edit` | 编辑本人帖子 | 成员 2 |
 | POST | `/posts/{id}/resolve` | 标记已解决 | 成员 2 |
-| POST | `/posts/{id}/image` | 上传或替换图片 | 成员 3 |
+| POST | `/posts/{id}/image` | 批量追加图片并设置首次封面 | 成员 3 |
+| POST | `/posts/{id}/images/{imageId}/delete` | 删除指定图片并回退封面 | 成员 3 |
 | GET | `/images/{id}` | 读取公开图片 | 成员 3 |
 | POST | `/posts/{id}/claims` | 提交认领申请 | 成员 4 |
 | GET | `/claims/{id}` | 查看本人申请或发布者待审申请 | 成员 4 |
@@ -276,7 +281,7 @@ app/auth.php
 app/controllers/AuthController.php
 app/views/auth/
 database/02_seed.sql 中的账号与邀请码部分
-tests/security/test_auth.php
+tests/security/account_flow.php
 docs/modules/member-1-auth.md
 ```
 
@@ -297,8 +302,8 @@ docs/modules/member-1-auth.md
 ```text
 app/controllers/PostController.php
 app/controllers/AdminController.php
-app/models/Post.php
-app/models/Report.php
+app/models/PostRepository.php
+app/models/ReportRepository.php
 app/views/posts/
 app/views/admin/
 tests/security/test_posts.php
@@ -329,13 +334,14 @@ docs/modules/member-3-images.md
 
 交付：
 
-- 接收 JPEG/PNG。
+- 每帖支持多张 JPEG/PNG，列表显示封面，详情显示全部图片。
 - 保存图片到 `storage/baseline_images/`。
 - 保存图片元数据到 `post_images`。
 - 按图片编号读取公开图片。
-- 替换图片的 baseline 流程。
+- 多文件逐张处理、追加图片和封面回退流程。
+- 删除指定图片的 baseline 流程。
 - R01、R02、R04、R09 的 baseline 复现入口。
-- 正常图片、改名校验、替换和旧链接测试。
+- 正常图片、部分失败、改名校验、封面、删除和下架图片测试。
 
 ### 成员 4：认领申请与联系授权
 
@@ -489,7 +495,7 @@ Baseline 风险编号：
 - 12 组以上测试有实际结果。
 - 计划的 R01、R04、R05、R06、R07、R09 等缺口可复现。
 - 正常功能没有被安全缺口意外破坏。
-- README 写明 PHP、MySQL、Apache、扩展和访问地址。
+- README 写明 PHP、MySQL、Nginx、扩展和访问地址。
 - 两个版本都能使用相同的账号、帖子和图片初始化。
 - 四个模块都有负责人、文件、路由、测试和贡献说明。
 - 没有真实联系方式、敏感图片或公网服务依赖。
@@ -509,13 +515,13 @@ Baseline 风险编号：
 | POST-03 | 用户乙通过请求修改用户甲的帖子 | Baseline 错误地放行，记录 R05 |
 | IMG-01 | 上传正常 PNG/JPEG 并显示 | 正常完成 |
 | IMG-02 | 普通文本改名为 `.png` | Baseline 错误地接收，记录 R01 |
-| IMG-03 | 替换图片后访问旧图片地址 | Baseline 仍可读取，记录 R04 |
+| IMG-03 | 帖子下架后访问其任意图片地址 | Baseline 仍可读取，记录 R04 |
 | CLAIM-01 | 提交认领、发布者批准、获批用户查看联系方式 | 正常完成 |
 | CLAIM-02 | 已激活但未获批用户访问联系方式 | Baseline 错误地放行，记录 R06/R07 |
 | STATE-01 | 帖子标为已解决或下架后访问旧联系/图片入口 | Baseline 暴露旧入口，记录 R04/R07 |
 | SEC-01 | 标题包含无害标签样式文本，提交缺少 CSRF 的写请求 | Baseline 原样输出且接受请求，记录 R08 |
 | ADMIN-01 | 普通用户提交下架动作 | Baseline 缺少完整角色限制，记录 R10 |
-| FILE-01 | 图片替换中途失败 | Baseline 产生旧图丢失或孤立文件，记录 R09 |
+| FILE-01 | 多图中某张文件移动失败 | Baseline 留下无文件图片记录或错误封面，记录 R09 |
 
 每条测试必须记录：
 
@@ -633,10 +639,49 @@ tests/                    测试脚本、固定样本和结果
 
 ## 15. 当前未完成事项
 
-- 公共骨架已经部署到虚拟机，并通过 16 项宿主机冒烟测试。
-- PHP、GD/JPEG、MySQL、Nginx 8080 和宿主机访问已在虚拟机中实测。
-- Git 仓库尚未初始化。
-- 四个业务模块尚未由成员实现。
-- 四份具体模块说明和 PR 模板尚未创建。
+- 四个业务模块已经完成集成，并通过 91 项自动化检查。
+- PHP、GD/JPEG、MySQL、Nginx 8080、账号、帖子、图片和认领流程均已在虚拟机实测。
+- Git 仓库和私有 GitHub 远程已经建立。
+- 尚未在另一台测试电脑完成迁移复测。
+- 正式 `baseline` 标签尚未创建；当前仅有 `skeleton-v0.1` 标签。
+- 迁移指南已经补充，但脚本中的 PHPStudy 默认路径仍可能需要按测试电脑修改。
 - hardened 版本尚未开始，不能提前混入 baseline。
 
+## 修改建议
+
+* 去掉页面中的 Baseline 和风险编号（成员2和3）
+
+  * 建议保留的位置
+    * PHP 代码注释。
+    * `docs/test-matrix.md`。
+    * 项目报告和答辩材料。
+    * 内部测试页面或 `/health`。
+* 增加查看“我的帖子”功能（成员2）
+
+  * 查询 `WHERE owner_id = 当前用户 ID`
+  * 显示 `open`、`resolved`、`removed` 状态
+  * 提供编辑、认领管理、标记已解决入口
+  * 不能看到其他用户的帖子
+  * 管理员不应因为角色为管理员就在“我的帖子”中看到全部帖子，除非明确增加“全部帖子管理”
+  * 整合负责人负责：在共享的 public/index.php 中增加路由；在导航栏中增加“我的帖子”入口；合并后进行回归测试。
+* 支持多图片（成员3）
+
+  * 从每个帖子一张图片变为多图片：需要修改数据库对应的`post-image` 表的引用逻辑，需要定义多张图片的处理逻辑，安全测试会变得更复杂以及UI工作量
+  * 可以具体了解实现该功能的工作量，作出权衡
+* 增加删除图片（成员3）
+
+  * 检查当前用户是否为帖子所有者
+  * 清除 `posts.current_image_id`。
+  * 删除存储文件。
+  * 删除 `post_images` 元数据。
+  * 处理文件删除失败。
+  * 更新图片模块测试。
+  * 让旧图片地址失效或按 baseline 规则保留风险行为。
+* 返回按钮（整合负责人）
+
+  * 整合负责人在 `layout.php` 或公共组件中加入统一样式。
+  * 不使用简单的 `history.back()`，而是明确返回页面。
+  * 每个页面明确显示“返回列表”“返回帖子”“返回申请列表”。
+* 双页面刷新
+
+  * 改变测试方式（用不用浏览器或者同一浏览器不同url）
