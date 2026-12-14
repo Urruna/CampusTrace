@@ -173,6 +173,11 @@ verify_csrf()
 `http://127.0.0.1:8080`，因此同一份回归脚本可以分别对 8080 baseline 和
 8081 hardened 执行，不需要复制两份测试代码。
 
+`tests/security/test_claims.php` 的登录辅助函数原先从登录后的首页 `/` 提取
+退出表单的 CSRF 令牌。导航调整后退出表单只位于 `/account`，因此该类测试的
+旧假设会提前失败。本次将该辅助函数改为从 `/account` 获取 Session 级 CSRF
+令牌，未修改任何认领业务逻辑。
+
 ## 5. 测试与证据
 
 测试时间：2026-12-14
@@ -194,6 +199,7 @@ verify_csrf()
 | `tests/security/hardened_account_flow.php http://127.0.0.1:8081` | 21/21 通过 | Session 轮换、登录/退出 CSRF、邀请码管理、权限、哈希、审计、72 字节限制 |
 | `tests/security/session_timeout.php` | 3/3 通过 | 超时识别、身份清除、Session ID 轮换 |
 | `tests/smoke/run-from-host.ps1 -BaseUrl http://192.168.111.148:8081` | 29/29 通过 | 整站基础业务未因账号加固退化 |
+| `tests/security/test_claims.php`（分别针对 8080/8081） | 23/23、23/23 通过 | 修正 CSRF 获取页面后，baseline 与 hardened 的认领业务均无回归 |
 
 专项脚本覆盖：
 
@@ -228,4 +234,3 @@ git diff --stat baseline-v1..hardened/account
 - 课程环境使用 HTTP，Session Cookie 的 `Secure` 仍为关闭；若迁移到 HTTPS，应开启。
 - 当前 hardened 测试实例使用同一份模拟数据库，但测试产生的新用户、邀请码和审计记录均已清理。最终整站 hardened 应配置独立数据库和图片目录。
 - R08 的帖子、图片、认领和管理员写入口需要对应成员完成最后的 `verify_csrf()` 接线与复测。
-- 附带回归发现 `tests/security/test_claims.php` 仍从登录后的 `/` 页面提取退出表单 CSRF；当前布局已把退出表单放在 `/account`，因此该旧脚本会提前失败。这个问题与账号加固无关，留到整站集成时由对应成员修正。

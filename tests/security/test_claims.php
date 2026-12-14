@@ -78,7 +78,7 @@ function claim_test_login($client, string $base, string $username): string
     if ($login['code'] !== 302 || $login['path'] !== '/') {
         throw new RuntimeException('Could not log in with the seeded demo user ' . $username);
     }
-    return claim_test_token(claim_test_request($client, $base, '/'));
+    return claim_test_token(claim_test_request($client, $base, '/account'));
 }
 
 function claim_test_sql(string $sql, string $types, ...$values): mysqli_stmt
