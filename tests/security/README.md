@@ -32,3 +32,28 @@ php .\tests\security\test_posts.php http://192.168.111.148:8080
 - 重复举报被接受，普通用户可访问举报审核并下架（R10）。
 
 所有步骤结束后，已下架测试帖子不会出现在公开列表，详情返回 404。
+
+## Hardened 账号模块测试
+
+在 hardened 环境的虚拟机内运行：
+
+```powershell
+& 'C:\phpstudy_pro\Extensions\php\php7.3.4nts\php.exe' `
+  .\tests\security\hardened_account_flow.php `
+  http://127.0.0.1:8081
+```
+
+Session 空闲超时的无数据库单元检查：
+
+```powershell
+& 'C:\phpstudy_pro\Extensions\php\php7.3.4nts\php.exe' -n `
+  .\tests\security\session_timeout.php
+```
+
+原账号回归脚本也支持传入 hardened 地址：
+
+```powershell
+& 'C:\phpstudy_pro\Extensions\php\php7.3.4nts\php.exe' `
+  .\tests\security\account_flow.php `
+  http://127.0.0.1:8081
+```

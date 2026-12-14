@@ -20,6 +20,10 @@ date_default_timezone_set((string) ($config['timezone'] ?? 'Asia/Shanghai'));
 ini_set('display_errors', '0');
 ini_set('display_startup_errors', '0');
 ini_set('log_errors', '1');
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+ini_set('session.use_trans_sid', '0');
+ini_set('session.cookie_httponly', '1');
 
 $logDir = (string) ($config['log_dir'] ?? (CAMPUS_ROOT . '/storage/logs'));
 if (is_dir($logDir) || @mkdir($logDir, 0770, true)) {

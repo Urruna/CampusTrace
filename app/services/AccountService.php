@@ -26,6 +26,9 @@ final class AccountService
         if (strlen($password) < 10) {
             throw new InvalidArgumentException('密码至少需要 10 个字符。');
         }
+        if (strlen($password) > 72) {
+            throw new InvalidArgumentException('密码不能超过 72 字节。');
+        }
         if ($password !== $passwordConfirmation) {
             throw new InvalidArgumentException('两次输入的密码不一致。');
         }
@@ -167,6 +170,76 @@ final class AccountService
              WHERE id = ?'
         );
         $stmt->bind_param('si', $contactValue, $userId);
+        $stmt->execute();
+        $stmt->close();
+    }
+
+    public function createInvite(int $adminId, int $validDays): array
+    {
+        if (!in_array($validDays, [1, 7, 30], true)) {
+            throw new InvalidArgumentException('邀请码有效期只能选择 1、7 或 30 天。');
+        }
+
+        $plainCode = 'CAMPUS-' . strtoupper(bin2hex(random_bytes(16)));
+        $codeHash = hash('sha256', $plainCode);
+        $expiresAt = date('Y-m-d H:i:s', time() + $validDays * 86400);
+
+        $this->db->begin_transaction();
+        try {
+            $stmt = $this->db->prepare(
+                'INSERT INTO invite_codes (code_hash, expires_at)
+                 VALUES (?, ?)'
+            );
+            $stmt->bind_param('ss', $codeHash, $expiresAt);
+            $stmt->execute();
+            $inviteId = (int) $stmt->insert_id;
+            $stmt->close();
+
+            $this->recordAudit($adminId, 'invite.created', 'invite', $inviteId, 'success');
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+
+        return [
+            'id' => $inviteId,
+            'code' => $plainCode,
+            'expires_at' => $expiresAt,
+        ];
+    }
+
+    public function listInvites(): array
+    {
+        $result = $this->db->query(
+            'SELECT i.id, i.expires_at, i.used_by, i.used_at, i.created_at,
+                    u.username AS used_by_username
+             FROM invite_codes i
+             LEFT JOIN users u ON u.id = i.used_by
+             ORDER BY i.created_at DESC, i.id DESC
+             LIMIT 100'
+        );
+
+        $invites = [];
+        while ($row = $result->fetch_assoc()) {
+            $invites[] = $row;
+        }
+
+        return $invites;
+    }
+
+    private function recordAudit(
+        int $actorId,
+        string $action,
+        string $targetType,
+        int $targetId,
+        string $result
+    ): void {
+        $stmt = $this->db->prepare(
+            'INSERT INTO audit_events (actor_id, action, target_type, target_id, result)
+             VALUES (?, ?, ?, ?, ?)'
+        );
+        $stmt->bind_param('issis', $actorId, $action, $targetType, $targetId, $result);
         $stmt->execute();
         $stmt->close();
     }

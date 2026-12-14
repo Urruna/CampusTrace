@@ -16,6 +16,7 @@ return [
     'db_charset' => 'utf8mb4',
 
     'session_name' => 'CampusTraceSession',
+    'session_idle_timeout' => 1800,
     'storage_dir' => dirname(__DIR__) . '/storage/baseline_images',
     'log_dir' => dirname(__DIR__) . '/storage/logs',
 ];

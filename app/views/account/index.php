@@ -31,6 +31,13 @@ $contactText = trim((string) ($user['contact_text'] ?? ''));
         </a>
 
         <?php if ($user['role'] === 'admin'): ?>
+            <a class="panel account-action-row" href="/admin/invites">
+                <span>
+                    <span class="account-card-label">账号管理</span>
+                    <strong>邀请码管理</strong>
+                </span>
+                <span aria-hidden="true">&rarr;</span>
+            </a>
             <a class="panel account-action-row" href="/admin/reports">
                 <span>
                     <span class="account-card-label">管理</span>

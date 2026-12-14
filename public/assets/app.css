@@ -778,6 +778,51 @@ a:focus-visible {
     margin-top: 0;
 }
 
+.admin-invites-panel {
+    max-width: 960px;
+    margin: 0 auto;
+}
+
+.invite-created-box {
+    margin: 20px 0;
+    border: 1px solid #b8d5c7;
+    border-radius: 10px;
+    padding: 18px 20px;
+    background: #f1faf5;
+}
+
+.invite-created-box p {
+    margin: 0 0 8px;
+    color: var(--success);
+    font-weight: 800;
+}
+
+.invite-created-box small {
+    display: block;
+    margin-top: 8px;
+    color: var(--muted);
+}
+
+.invite-code-value {
+    display: block;
+    padding: 10px 12px;
+    overflow-wrap: anywhere;
+    border-radius: 7px;
+    background: white;
+    color: var(--primary-strong);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.invite-create-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    margin: 20px 0 28px;
+}
+
 .report-status-pending {
     background: #fff3cf;
     color: #7a5500;
@@ -1028,6 +1073,11 @@ th {
     }
 
     .post-image-upload {
+        flex-direction: column;
+    }
+
+    .invite-create-form {
+        align-items: stretch;
         flex-direction: column;
     }
 

@@ -17,6 +17,10 @@ function current_user(): ?array
         return null;
     }
 
+    if (session_idle_timeout_reached()) {
+        return null;
+    }
+
     $stmt = db()->prepare(
         'SELECT id, username, role, contact_text, activated_at
          FROM users
@@ -39,6 +43,11 @@ function current_user(): ?array
 
 function login_user(string $username, string $password): bool
 {
+    $username = trim($username);
+    if ($username === '' || strlen($password) > 72) {
+        return false;
+    }
+
     $stmt = db()->prepare(
         'SELECT id, password_hash, activated_at
          FROM users
@@ -51,7 +60,12 @@ function login_user(string $username, string $password): bool
     $row = $result->fetch_assoc();
     $stmt->close();
 
-    if (!$row || !password_verify($password, (string) $row['password_hash'])) {
+    if (!$row) {
+        password_verify($password, '$2y$10$V9dPR3UTCf6n.WI.SKZuWOY/u.HOkbT5X39MhDq2qU7ib9q8so1.O');
+        return false;
+    }
+
+    if (!password_verify($password, (string) $row['password_hash'])) {
         return false;
     }
 
@@ -61,9 +75,34 @@ function login_user(string $username, string $password): bool
 
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int) $row['id'];
+    $_SESSION['_last_activity'] = time();
     unset($_SESSION['_csrf_token']);
+    unset($_SESSION['_pending_activation_username']);
 
     return true;
+}
+
+function session_idle_timeout_reached(): bool
+{
+    $timeout = (int) (app_config('session_idle_timeout') ?? 1800);
+    if ($timeout <= 0) {
+        return false;
+    }
+
+    $lastActivity = $_SESSION['_last_activity'] ?? null;
+    if (!is_int($lastActivity) && !ctype_digit((string) $lastActivity)) {
+        $_SESSION['_last_activity'] = time();
+        return false;
+    }
+
+    if (time() - (int) $lastActivity > $timeout) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        return true;
+    }
+
+    $_SESSION['_last_activity'] = time();
+    return false;
 }
 
 function logout_user(): void
@@ -74,11 +113,14 @@ function logout_user(): void
         setcookie(
             session_name(),
             '',
-            time() - 42000,
-            $params['path'],
-            $params['domain'],
-            (bool) $params['secure'],
-            (bool) $params['httponly']
+            [
+                'expires' => time() - 42000,
+                'path' => $params['path'],
+                'domain' => $params['domain'],
+                'secure' => (bool) $params['secure'],
+                'httponly' => (bool) $params['httponly'],
+                'samesite' => 'Lax',
+            ]
         );
     }
     session_destroy();

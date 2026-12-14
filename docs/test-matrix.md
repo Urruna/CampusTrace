@@ -143,3 +143,16 @@ C:\phpstudy_pro\Extensions\php\php7.3.4nts\php.exe `
 
 手工浏览器测试素材与说明见
 [成员 3 手工测试图片](../tests/fixtures/images/manual/README.md)。
+
+## Hardened 账号模块
+
+| 编号 | 场景 | 预期 | 当前状态 |
+| --- | --- | --- | --- |
+| H1-AUTH-01 | 成功登录前后比较 Session ID | Session ID 发生变化 | 通过 |
+| H1-AUTH-02 | Session 空闲时间超过配置值 | 清空登录身份并轮换 Session ID | 通过 |
+| H1-AUTH-03 | 登录或退出缺少 CSRF | 返回 400，身份状态不被错误修改 | 通过 |
+| H1-AUTH-04 | 普通用户访问 `/admin/invites` | 返回 403，个人主页无管理入口 | 通过 |
+| H1-AUTH-05 | 管理员生成邀请码 | 仅管理员可生成，生成结果为 128 位随机值 | 通过 |
+| H1-AUTH-06 | 检查邀请码存储与再次展示 | 数据库只存 SHA-256，明文只展示一次 | 通过 |
+| H1-AUTH-07 | 使用生成的邀请码激活账号 | 用户和邀请码一次性状态同时更新 | 通过 |
+| H1-AUTH-08 | 注册 73 字节密码 | 返回 422，用户表无新增记录 | 通过 |
