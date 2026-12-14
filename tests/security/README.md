@@ -32,3 +32,15 @@ php .\tests\security\test_posts.php http://192.168.111.148:8080
 - 重复举报被接受，普通用户可访问举报审核并下架（R10）。
 
 所有步骤结束后，已下架测试帖子不会出现在公开列表，详情返回 404。
+
+## 成员 3 Hardened 图片专项
+
+在启用 Hardened 图片代码的实例上运行：
+
+```powershell
+& 'D:\phpstudy_pro\Extensions\php\php7.3.4nts\php.exe' `
+  .\tests\security\hardened_images_flow.php `
+  http://127.0.0.1:8081
+```
+
+脚本用于验证 R01、R02、R04、R05、R08、R09 的防护结果，并会创建、清理自己的测试帖子和图片文件。它与 Baseline 的 `test_images_multi.php` 分开保留，避免把“漏洞复现 PASS”和“防护通过”混为同一结果。

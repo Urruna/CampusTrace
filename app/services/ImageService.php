@@ -12,22 +12,27 @@ final class ImageService
     private $storageDir;
     private $moveFile;
     private $isUploadedFile;
-    private $mimeByExtension = [
-        'png' => 'image/png',
-        'jpg' => 'image/jpeg',
-        'jpeg' => 'image/jpeg',
-    ];
+    private $limits;
 
     public function __construct(
         mysqli $db,
         string $storageDir,
         ?callable $moveFile = null,
-        ?callable $isUploadedFile = null
+        ?callable $isUploadedFile = null,
+        ?array $limits = null
     ) {
         $this->db = $db;
         $this->storageDir = rtrim($storageDir, '/\\');
-        $this->moveFile = $moveFile ?: 'move_uploaded_file';
+        // Hardened moves a generated public file, not the original upload.
+        $this->moveFile = $moveFile ?: 'rename';
         $this->isUploadedFile = $isUploadedFile ?: 'is_uploaded_file';
+        $this->limits = array_merge([
+            'max_bytes' => 2097152,
+            'max_dimension' => 5000,
+            'max_pixels' => 12000000,
+            'max_files' => 10,
+            'jpeg_quality' => 88,
+        ], $limits ?: []);
     }
 
     public function normalizeUploadFiles(array $input): array
@@ -54,36 +59,33 @@ final class ImageService
         return $files;
     }
 
-    public function uploadBatchForPost(int $postId, array $files): array
+    public function uploadBatchForPost(int $postId, array $files, int $actorId): array
     {
         if (!$files) {
             throw new ImageProblem('请选择至少一张图片。', 400);
         }
-
-        $postStmt = $this->db->prepare(
-            'SELECT id, current_image_id FROM posts WHERE id = ? LIMIT 1'
-        );
-        $postStmt->bind_param('i', $postId);
-        $postStmt->execute();
-        $post = $postStmt->get_result()->fetch_assoc();
-        $postStmt->close();
-
-        if (!$post) {
-            throw new ImageProblem('帖子不存在。', 404);
+        if (count($files) > (int) $this->limits['max_files']) {
+            throw new ImageProblem(
+                '一次最多上传 ' . (int) $this->limits['max_files'] . ' 张图片。',
+                400
+            );
         }
 
+        $post = $this->findPost($postId);
+        if ($post === null) {
+            throw new ImageProblem('帖子不存在。', 404);
+        }
+        if ((int) $post['owner_id'] !== $actorId) {
+            throw new ImageProblem('只有帖子发布者可以上传图片。', 403);
+        }
         if (!is_dir($this->storageDir)) {
             throw new ImageProblem('图片存储目录不可用。', 500);
         }
 
-        $currentImageId = $post['current_image_id'] === null
-            ? null
-            : (int) $post['current_image_id'];
         $successes = [];
         $failures = [];
-
         foreach ($files as $file) {
-            $result = $this->storeOne($postId, $file, $currentImageId);
+            $result = $this->storeOne($postId, $actorId, $file);
             if ($result['ok']) {
                 $successes[] = $result['image'];
             } else {
@@ -91,21 +93,23 @@ final class ImageService
                     'name' => (string) ($file['name'] ?? '未命名文件'),
                     'message' => $result['message'],
                     'code' => $result['code'],
-                    'image_id' => $result['image_id'] ?? null,
                 ];
             }
         }
 
+        $current = $this->findPost($postId);
         return [
             'successes' => $successes,
             'failures' => $failures,
-            'cover_id' => $currentImageId,
+            'cover_id' => $current !== null && $current['current_image_id'] !== null
+                ? (int) $current['current_image_id']
+                : null,
         ];
     }
 
-    public function uploadForPost(int $postId, array $file): array
+    public function uploadForPost(int $postId, array $file, int $actorId): array
     {
-        $result = $this->uploadBatchForPost($postId, [$file]);
+        $result = $this->uploadBatchForPost($postId, [$file], $actorId);
         if ($result['successes']) {
             return $result['successes'][0];
         }
@@ -116,21 +120,13 @@ final class ImageService
 
     public function deleteForPost(int $postId, int $imageId, int $actorId): array
     {
+        $quarantinePath = null;
+        $originalPath = null;
         $this->db->begin_transaction();
-        try {
-            $postStmt = $this->db->prepare(
-                'SELECT owner_id, current_image_id
-                 FROM posts
-                 WHERE id = ?
-                 LIMIT 1
-                 FOR UPDATE'
-            );
-            $postStmt->bind_param('i', $postId);
-            $postStmt->execute();
-            $post = $postStmt->get_result()->fetch_assoc();
-            $postStmt->close();
 
-            if (!$post) {
+        try {
+            $post = $this->lockPost($postId);
+            if ($post === null) {
                 throw new ImageProblem('帖子不存在。', 404);
             }
             if ((int) $post['owner_id'] !== $actorId) {
@@ -148,9 +144,17 @@ final class ImageService
             $imageStmt->execute();
             $image = $imageStmt->get_result()->fetch_assoc();
             $imageStmt->close();
-
             if (!$image) {
                 throw new ImageProblem('图片不存在或不属于该帖子。', 404);
+            }
+
+            $originalPath = $this->pathFor((string) $image['storage_name']);
+            if (is_file($originalPath)) {
+                $quarantinePath = $this->storageDir . DIRECTORY_SEPARATOR
+                    . '.deleting-' . bin2hex(random_bytes(16));
+                if (!@rename($originalPath, $quarantinePath)) {
+                    throw new ImageProblem('无法安全移除图片文件。', 500);
+                }
             }
 
             $delete = $this->db->prepare(
@@ -191,121 +195,41 @@ final class ImageService
             }
 
             $this->db->commit();
-
-            $filePath = $this->pathFor((string) $image['storage_name']);
-            $fileRemoved = !is_file($filePath) || @unlink($filePath);
-            if (!$fileRemoved && is_file($filePath)) {
-                // Baseline records the orphan instead of restoring an already deleted row.
-                error_log('CampusTrace image metadata deleted but file cleanup failed: ' . $image['storage_name']);
-            }
-
-            return [
-                'deleted_image_id' => $imageId,
-                'replacement_cover_id' => $replacementId,
-                'file_removed' => $fileRemoved,
-            ];
         } catch (Throwable $error) {
             $this->db->rollback();
+            if ($quarantinePath !== null && $originalPath !== null
+                && is_file($quarantinePath) && !is_file($originalPath)) {
+                @rename($quarantinePath, $originalPath);
+            }
             throw $error;
         }
-    }
 
-    private function storeOne(int $postId, array $file, ?int &$currentImageId): array
-    {
-        // SECURITY-GAP R01: Baseline checks the extension only.
-        $extension = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
-        if (!isset($this->mimeByExtension[$extension])) {
-            return [
-                'ok' => false,
-                'message' => '只允许 JPEG 或 PNG 图片。',
-                'code' => 400,
-            ];
-        }
-
-        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            return [
-                'ok' => false,
-                'message' => '文件上传未完成。',
-                'code' => 400,
-            ];
-        }
-
-        $tempPath = (string) ($file['tmp_name'] ?? '');
-        if (!call_user_func($this->isUploadedFile, $tempPath)) {
-            return [
-                'ok' => false,
-                'message' => '上传文件无效。',
-                'code' => 400,
-            ];
-        }
-
-        $storageName = bin2hex(random_bytes(16)) . '.' . $extension;
-        $fileSize = (int) ($file['size'] ?? filesize($tempPath));
-        $imageInfo = @getimagesize($tempPath);
-        $width = is_array($imageInfo) ? (int) $imageInfo[0] : 0;
-        $height = is_array($imageInfo) ? (int) $imageInfo[1] : 0;
-        $mimeType = $this->mimeByExtension[$extension];
-
-        $insert = $this->db->prepare(
-            'INSERT INTO post_images
-                (post_id, storage_name, mime_type, file_size, width, height)
-             VALUES (?, ?, ?, ?, ?, ?)'
-        );
-        $insert->bind_param(
-            'issiii',
-            $postId,
-            $storageName,
-            $mimeType,
-            $fileSize,
-            $width,
-            $height
-        );
-        $insert->execute();
-        $imageId = (int) $insert->insert_id;
-        $insert->close();
-
-        if ($currentImageId === null) {
-            // SECURITY-GAP R09: switch the cover before the file write completes.
-            $update = $this->db->prepare(
-                'UPDATE posts SET current_image_id = ? WHERE id = ?'
-            );
-            $update->bind_param('ii', $imageId, $postId);
-            $update->execute();
-            $update->close();
-            $currentImageId = $imageId;
-        }
-
-        $targetPath = $this->pathFor($storageName);
-        if (!call_user_func($this->moveFile, $tempPath, $targetPath)) {
-            return [
-                'ok' => false,
-                'message' => '图片保存失败。',
-                'code' => 500,
-                'image_id' => $imageId,
-            ];
+        $fileRemoved = true;
+        if ($quarantinePath !== null && is_file($quarantinePath)) {
+            $fileRemoved = @unlink($quarantinePath);
+            if (!$fileRemoved) {
+                error_log(
+                    'CampusTrace quarantined image cleanup failed: '
+                    . basename($quarantinePath)
+                );
+            }
         }
 
         return [
-            'ok' => true,
-            'image' => [
-                'id' => $imageId,
-                'post_id' => $postId,
-                'storage_name' => $storageName,
-                'mime_type' => $mimeType,
-                'file_size' => $fileSize,
-                'width' => $width,
-                'height' => $height,
-            ],
+            'deleted_image_id' => $imageId,
+            'replacement_cover_id' => $replacementId,
+            'file_removed' => $fileRemoved,
         ];
     }
 
     public function findForPublic(int $imageId): ?array
     {
-        // SECURITY-GAP R04: query by image ID only; post state is not checked.
         $stmt = $this->db->prepare(
-            'SELECT id, post_id, storage_name, mime_type
-             FROM post_images
-             WHERE id = ?
+            'SELECT i.id, i.post_id, i.storage_name, i.mime_type
+             FROM post_images i
+             JOIN posts p ON p.id = i.post_id
+             WHERE i.id = ?
+               AND p.status IN ("open", "resolved")
              LIMIT 1'
         );
         $stmt->bind_param('i', $imageId);
@@ -319,5 +243,281 @@ final class ImageService
     public function pathFor(string $storageName): string
     {
         return $this->storageDir . DIRECTORY_SEPARATOR . basename($storageName);
+    }
+
+    private function storeOne(int $postId, int $actorId, array $file): array
+    {
+        $sanitizedPath = null;
+        try {
+            $sanitized = $this->validateAndRewrite($file);
+            $sanitizedPath = $sanitized['path'];
+            $storageName = bin2hex(random_bytes(16)) . '.' . $sanitized['extension'];
+            $targetPath = $this->pathFor($storageName);
+        } catch (ImageProblem $error) {
+            return [
+                'ok' => false,
+                'message' => $error->getMessage(),
+                'code' => $error->getCode() ?: 400,
+            ];
+        } catch (Throwable $error) {
+            error_log((string) $error);
+            return [
+                'ok' => false,
+                'message' => '图片处理失败，请更换图片后重试。',
+                'code' => 500,
+            ];
+        }
+
+        $finalFileCreated = false;
+        $this->db->begin_transaction();
+        try {
+            $post = $this->lockPost($postId);
+            if ($post === null) {
+                throw new ImageProblem('帖子不存在。', 404);
+            }
+            if ((int) $post['owner_id'] !== $actorId) {
+                throw new ImageProblem('只有帖子发布者可以上传图片。', 403);
+            }
+
+            if (!call_user_func($this->moveFile, $sanitizedPath, $targetPath)) {
+                throw new ImageProblem('图片保存失败。', 500);
+            }
+            $finalFileCreated = true;
+            $sanitizedPath = null;
+
+            clearstatcache(true, $targetPath);
+            $fileSize = filesize($targetPath);
+            $imageInfo = @getimagesize($targetPath);
+            if ($fileSize === false || !is_array($imageInfo)
+                || (int) $imageInfo[0] !== $sanitized['width']
+                || (int) $imageInfo[1] !== $sanitized['height']) {
+                throw new ImageProblem('图片保存结果无效。', 500);
+            }
+
+            $insert = $this->db->prepare(
+                'INSERT INTO post_images
+                    (post_id, storage_name, mime_type, file_size, width, height)
+                 VALUES (?, ?, ?, ?, ?, ?)'
+            );
+            $insert->bind_param(
+                'issiii',
+                $postId,
+                $storageName,
+                $sanitized['mime_type'],
+                $fileSize,
+                $sanitized['width'],
+                $sanitized['height']
+            );
+            $insert->execute();
+            $imageId = (int) $insert->insert_id;
+            $insert->close();
+
+            if ($post['current_image_id'] === null) {
+                $update = $this->db->prepare(
+                    'UPDATE posts SET current_image_id = ? WHERE id = ?'
+                );
+                $update->bind_param('ii', $imageId, $postId);
+                $update->execute();
+                $update->close();
+            }
+
+            $this->db->commit();
+        } catch (ImageProblem $error) {
+            $this->db->rollback();
+            $this->cleanupFailedStore($sanitizedPath, $finalFileCreated ? $targetPath : null);
+            return [
+                'ok' => false,
+                'message' => $error->getMessage(),
+                'code' => $error->getCode() ?: 400,
+            ];
+        } catch (Throwable $error) {
+            $this->db->rollback();
+            $this->cleanupFailedStore($sanitizedPath, $finalFileCreated ? $targetPath : null);
+            error_log((string) $error);
+            return [
+                'ok' => false,
+                'message' => '图片保存失败，请稍后重试。',
+                'code' => 500,
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'image' => [
+                'id' => $imageId,
+                'post_id' => $postId,
+                'storage_name' => $storageName,
+                'mime_type' => $sanitized['mime_type'],
+                'file_size' => $fileSize,
+                'width' => $sanitized['width'],
+                'height' => $sanitized['height'],
+            ],
+        ];
+    }
+
+    private function validateAndRewrite(array $file): array
+    {
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            throw new ImageProblem('文件上传未完成。', 400);
+        }
+
+        $sourcePath = (string) ($file['tmp_name'] ?? '');
+        if (!call_user_func($this->isUploadedFile, $sourcePath)) {
+            throw new ImageProblem('上传文件无效。', 400);
+        }
+
+        clearstatcache(true, $sourcePath);
+        $byteSize = filesize($sourcePath);
+        if ($byteSize === false || $byteSize <= 0) {
+            throw new ImageProblem('图片文件为空。', 400);
+        }
+        if ($byteSize > (int) $this->limits['max_bytes']) {
+            throw new ImageProblem('单张图片不能超过 2 MB。', 400);
+        }
+
+        $extension = strtolower(
+            pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION)
+        );
+        if (!in_array($extension, ['png', 'jpg', 'jpeg'], true)) {
+            throw new ImageProblem('只允许 JPEG 或 PNG 图片。', 400);
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mimeType = $finfo->file($sourcePath);
+        $expected = [
+            'image/png' => ['extension' => 'png', 'image_type' => IMAGETYPE_PNG],
+            'image/jpeg' => ['extension' => 'jpg', 'image_type' => IMAGETYPE_JPEG],
+        ];
+        if (!is_string($mimeType) || !isset($expected[$mimeType])) {
+            throw new ImageProblem('文件内容不是有效的 JPEG 或 PNG。', 400);
+        }
+
+        $actual = $expected[$mimeType];
+        $extensionMatches = $mimeType === 'image/png'
+            ? $extension === 'png'
+            : in_array($extension, ['jpg', 'jpeg'], true);
+        if (!$extensionMatches) {
+            throw new ImageProblem('文件扩展名与真实图片类型不一致。', 400);
+        }
+
+        $imageInfo = @getimagesize($sourcePath);
+        if (!is_array($imageInfo) || (int) $imageInfo[2] !== $actual['image_type']
+            || $imageInfo['mime'] !== $mimeType) {
+            throw new ImageProblem('图片文件已损坏或不可解码。', 400);
+        }
+
+        $width = (int) $imageInfo[0];
+        $height = (int) $imageInfo[1];
+        $maxDimension = (int) $this->limits['max_dimension'];
+        $maxPixels = (int) $this->limits['max_pixels'];
+        if ($width <= 0 || $height <= 0
+            || $width > $maxDimension || $height > $maxDimension
+            || $width > intdiv($maxPixels, $height)) {
+            throw new ImageProblem(
+                '图片尺寸超过限制，单边最多 ' . $maxDimension . ' 像素。',
+                400
+            );
+        }
+
+        $image = $mimeType === 'image/png'
+            ? @imagecreatefrompng($sourcePath)
+            : @imagecreatefromjpeg($sourcePath);
+        if (!$image) {
+            throw new ImageProblem('图片内容无法通过安全解码。', 400);
+        }
+        if (imagesx($image) !== $width || imagesy($image) !== $height) {
+            imagedestroy($image);
+            throw new ImageProblem('图片尺寸信息不一致。', 400);
+        }
+
+        $sanitizedPath = $this->storageDir . DIRECTORY_SEPARATOR
+            . '.incoming-' . bin2hex(random_bytes(16));
+        $written = false;
+        try {
+            if ($mimeType === 'image/png') {
+                imagesavealpha($image, true);
+                $written = imagepng($image, $sanitizedPath, 6);
+            } else {
+                $written = imagejpeg(
+                    $image,
+                    $sanitizedPath,
+                    (int) $this->limits['jpeg_quality']
+                );
+            }
+        } finally {
+            imagedestroy($image);
+        }
+
+        if (!$written || !is_file($sanitizedPath)) {
+            if (is_file($sanitizedPath)) {
+                @unlink($sanitizedPath);
+            }
+            throw new ImageProblem('生成公开图片失败。', 500);
+        }
+
+        clearstatcache(true, $sanitizedPath);
+        $sanitizedSize = filesize($sanitizedPath);
+        $sanitizedInfo = @getimagesize($sanitizedPath);
+        $sanitizedMime = (new finfo(FILEINFO_MIME_TYPE))->file($sanitizedPath);
+        if ($sanitizedSize === false || !is_array($sanitizedInfo)
+            || $sanitizedMime !== $mimeType
+            || (int) $sanitizedInfo[0] !== $width
+            || (int) $sanitizedInfo[1] !== $height
+            || $sanitizedSize > (int) $this->limits['max_bytes']) {
+            @unlink($sanitizedPath);
+            throw new ImageProblem('生成的公开图片校验失败。', 500);
+        }
+
+        return [
+            'path' => $sanitizedPath,
+            'extension' => $actual['extension'],
+            'mime_type' => $mimeType,
+            'width' => $width,
+            'height' => $height,
+            'file_size' => $sanitizedSize,
+        ];
+    }
+
+    private function findPost(int $postId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT id, owner_id, current_image_id
+             FROM posts
+             WHERE id = ?
+             LIMIT 1'
+        );
+        $stmt->bind_param('i', $postId);
+        $stmt->execute();
+        $post = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        return $post ?: null;
+    }
+
+    private function lockPost(int $postId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT id, owner_id, current_image_id
+             FROM posts
+             WHERE id = ?
+             LIMIT 1
+             FOR UPDATE'
+        );
+        $stmt->bind_param('i', $postId);
+        $stmt->execute();
+        $post = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        return $post ?: null;
+    }
+
+    private function cleanupFailedStore(?string $temporaryPath, ?string $finalPath): void
+    {
+        if ($temporaryPath !== null && is_file($temporaryPath)) {
+            @unlink($temporaryPath);
+        }
+        if ($finalPath !== null && is_file($finalPath)) {
+            @unlink($finalPath);
+        }
     }
 }

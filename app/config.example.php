@@ -17,6 +17,11 @@ return [
 
     'session_name' => 'CampusTraceSession',
     'storage_dir' => dirname(__DIR__) . '/storage/baseline_images',
+    'image_max_bytes' => 2097152,
+    'image_max_dimension' => 5000,
+    'image_max_pixels' => 12000000,
+    'image_max_files' => 10,
+    'image_jpeg_quality' => 88,
     'log_dir' => dirname(__DIR__) . '/storage/logs',
 ];
 
