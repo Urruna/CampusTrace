@@ -35,6 +35,13 @@ php .\tests\security\test_posts.php http://192.168.111.148:8080
 
 ## Hardened 账号模块测试
 
+hardened 数据库应先依次导入：
+
+```text
+将 database/01_schema.sql、database/02_seed.sql 中的库名替换为
+campustrace_hardened 后导入，再导入 database/03_harden_invite_codes.sql
+```
+
 在 hardened 环境的虚拟机内运行：
 
 ```powershell

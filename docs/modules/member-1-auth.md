@@ -71,8 +71,12 @@ hardened 从 `baseline-v1` 建立的 `hardened/account` 分支开始，不修改
 - 默认 30 分钟 Session 空闲超时，超时清空身份并轮换 Session ID。
 - 拒绝超过 72 字节的密码，避免 PHP 7.3 bcrypt 截断。
 - 未知账号执行 dummy hash 校验，降低登录时序差异。
-- 管理员专用 `/admin/invites`：CSRF、角色检查、128 位随机邀请码、只存 SHA-256、明文只展示一次、生成审计。
-- 登录、退出、邀请码生成 CSRF 回归与 Session 轮换测试。
+- 管理员专用 `/admin/invites`：CSRF、角色检查、目标用户绑定、128 位随机邀请码、只存 SHA-256、明文只展示一次。
+- 管理员可撤销未使用邀请码；同一用户重新生成时自动撤销旧码。
+- 邀请码状态明确区分有效、已使用、已过期和已撤销。
+- 激活失败按“用户名 + IP”限频：15 分钟内 5 次后锁定 15 分钟。
+- 审计记录 `invite.created`、`invite.revoked`、`invite.activation_succeeded` 和 `invite.activation_failed`。
+- 登录、退出、邀请码生成和撤销 CSRF 回归与 Session 轮换测试。
 
 完整过程、文件清单和测试证据见
 [成员 1 账号模块 Hardened 修改记录](../hardening/member-1-account.md)。

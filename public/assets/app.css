@@ -823,6 +823,14 @@ a:focus-visible {
     margin: 20px 0 28px;
 }
 
+.invite-create-form .form-field {
+    min-width: 160px;
+}
+
+.admin-invites-panel td form {
+    margin: 0;
+}
+
 .report-status-pending {
     background: #fff3cf;
     color: #7a5500;
@@ -836,6 +844,11 @@ a:focus-visible {
 .report-status-dismissed {
     background: #f2f3f5;
     color: var(--muted);
+}
+
+.report-status-removed {
+    background: #fbeaec;
+    color: var(--danger);
 }
 
 .notice {

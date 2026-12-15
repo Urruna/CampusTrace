@@ -31,7 +31,7 @@ Write-Host "CampusTrace smoke tests: $BaseUrl"
 $health = Invoke-WebRequest -Uri "$BaseUrl/health" -UseBasicParsing -TimeoutSec 10
 Assert-True ($health.StatusCode -eq 200) "GET /health returns 200"
 Assert-True (-not ($health.Content -match "status-removed")) "GET /health has no failed checks"
-Assert-True ($health.Content -match "campustrace_baseline") "database connection is available"
+Assert-True ($health.Content -match "campustrace_(baseline|hardened)") "database connection is available"
 Assert-True ($health.Content -match "utf8mb4") "database uses utf8mb4"
 Assert-True ($health.Content -match 'class="back-link" href="/"') "health page renders back navigation"
 

@@ -107,6 +107,13 @@ try {
         return;
     }
 
+    if ($method === 'POST'
+        && preg_match('#^/admin/invites/(\d+)/revoke$#', $path, $inviteRevoke)) {
+        $controller = new InviteAdminController();
+        $controller->revoke((int) $inviteRevoke[1]);
+        return;
+    }
+
     if ($method === 'GET' && $path === '/posts/new') {
         new_post_controller()->createForm();
         return;

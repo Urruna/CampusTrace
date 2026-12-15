@@ -17,6 +17,9 @@ return [
 
     'session_name' => 'CampusTraceSession',
     'session_idle_timeout' => 1800,
+    'invite_attempt_limit' => 5,
+    'invite_attempt_window' => 900,
+    'invite_lock_seconds' => 900,
     'storage_dir' => dirname(__DIR__) . '/storage/baseline_images',
     'log_dir' => dirname(__DIR__) . '/storage/logs',
 ];

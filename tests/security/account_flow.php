@@ -286,6 +286,45 @@ try {
     ]);
     assert_test($page['status'] === 400, 'activation without CSRF is rejected');
 } finally {
+    $hasThrottleTable = $db->query(
+        "SHOW TABLES LIKE 'invite_activation_throttles'"
+    )->num_rows > 0;
+    if ($hasThrottleTable) {
+        foreach ([$username, $expiredUsername] as $testUsername) {
+            $throttleKey = hash(
+                'sha256',
+                'activation|' . strtolower($testUsername) . '|127.0.0.1'
+            );
+            $stmt = $db->prepare(
+                'DELETE FROM invite_activation_throttles WHERE throttle_key = ?'
+            );
+            $stmt->bind_param('s', $throttleKey);
+            $stmt->execute();
+            $stmt->close();
+        }
+    }
+
+    $stmt = $db->prepare(
+        "DELETE FROM audit_events
+         WHERE target_type = 'invite'
+           AND target_id IN (
+               SELECT id FROM invite_codes WHERE code_hash IN (?, ?)
+           )"
+    );
+    $stmt->bind_param('ss', $codeHash, $expiredHash);
+    $stmt->execute();
+    $stmt->close();
+
+    $stmt = $db->prepare(
+        'DELETE FROM audit_events
+         WHERE actor_id IN (
+             SELECT id FROM users WHERE username IN (?, ?)
+         )'
+    );
+    $stmt->bind_param('ss', $username, $expiredUsername);
+    $stmt->execute();
+    $stmt->close();
+
     $stmt = $db->prepare('DELETE FROM invite_codes WHERE code_hash = ?');
     $stmt->bind_param('s', $codeHash);
     $stmt->execute();
