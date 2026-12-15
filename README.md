@@ -4,6 +4,8 @@
 
 CampusTrace 是一个用于《软件安全》课程大作业的本地失物招领系统。项目围绕图片上传、记录归属、认领授权、联系方式访问和旧入口失效开展安全设计与复测。
 
+`hardened/claims` 实现成员 4 的 R06、R07 修复，目标集成分支为 `hardened/integration`。详见[认领与联系授权模块说明](docs/modules/member-4-claims.md)。
+
 当前目录是已集成的 baseline，已包含：
 
 - PHP 7.3.4 兼容的公共启动流程和路由入口。
@@ -117,7 +119,7 @@ CampusTrace!Demo2026
 | POST | `/claims/{id}/approve` | 已实现批准与替换旧获批人 |
 | POST | `/claims/{id}/reject` | 已实现拒绝 |
 | POST | `/claims/{id}/revoke` | 已实现撤回 |
-| GET | `/claims/{id}/contact` | 已实现 Baseline 模拟联系入口，保留 R06/R07 |
+| GET | `/claims/{id}/contact` | 成员 4 Hardened 仅允许已激活的获批申请人在帖子开放时查看模拟联系方式 |
 | POST | `/posts/{id}/reports` | 成员 2 已实现，保留 R10 |
 | GET | `/admin/reports` | 成员 2 已实现，保留 R10 |
 | POST | `/admin/posts/{id}/remove` | 成员 2 已实现，保留 R10 |

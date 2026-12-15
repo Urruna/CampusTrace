@@ -102,14 +102,9 @@ final class ClaimController
 
     public function contact(int $id): void
     {
-        require_login();
         $this->privateResponse();
-        if (!in_array((string) app_config('db_name'), ['campustrace_baseline', 'campustrace_hardened'], true)) {
-            throw new ClaimProblem('模拟联系方式仅在课程 Baseline 数据库中可用。', 404);
-        }
-        // SECURITY-GAP R06: Baseline authenticates the session but omits claim authorization.
-        // SECURITY-GAP R07: Baseline does not invalidate the old URL when the post closes or is removed.
-        $contact = $this->claims->demoContact($id);
+        $user = require_active_user();
+        $contact = $this->claims->authorizedContact($id, (int) $user['id']);
         if ($contact === null) {
             throw new ClaimProblem('该模拟联系方式不可用。', 404);
         }

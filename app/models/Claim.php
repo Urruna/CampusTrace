@@ -150,14 +150,20 @@ final class Claim
         });
     }
 
-    public function demoContact(int $id): ?string
+    public function authorizedContact(int $id, int $requesterId): ?string
     {
-        // SECURITY-GAP R06/R07: baseline reads by claim ID without checking requester, approval or post status.
         $row = $this->one($this->run(
-            'SELECT u.contact_text FROM claims c JOIN posts p ON p.id = c.post_id
-             JOIN users u ON u.id = p.owner_id WHERE c.id = ?',
-            'i',
-            $id
+            "SELECT publisher.contact_text
+             FROM claims c
+             JOIN posts p ON p.id = c.post_id
+             JOIN users requester ON requester.id = c.requester_id
+             JOIN users publisher ON publisher.id = p.owner_id
+             WHERE c.id = ? AND c.requester_id = ?
+               AND requester.activated_at IS NOT NULL
+               AND c.status = 'approved' AND p.status = 'open'",
+            'ii',
+            $id,
+            $requesterId
         ));
         $value = $row['contact_text'] ?? '';
         // Only return the synthetic addresses used by the course fixtures.
