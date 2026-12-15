@@ -10,21 +10,34 @@ final class ImageController
     {
         $this->images = $images ?: new ImageService(
             db(),
-            (string) app_config('storage_dir')
+            (string) app_config('storage_dir'),
+            null,
+            null,
+            [
+                'max_bytes' => (int) (app_config('image_max_bytes') ?: 2097152),
+                'max_dimension' => (int) (app_config('image_max_dimension') ?: 5000),
+                'max_pixels' => (int) (app_config('image_max_pixels') ?: 12000000),
+                'max_files' => (int) (app_config('image_max_files') ?: 10),
+                'jpeg_quality' => (int) (app_config('image_jpeg_quality') ?: 88),
+            ]
         );
     }
 
     public function upload(int $postId): void
     {
-        // SECURITY-GAP R05: Baseline checks active login only, not ownership.
-        require_active_user();
+        $user = require_active_user();
+        verify_csrf();
 
         try {
             $input = isset($_FILES['images']) && is_array($_FILES['images'])
                 ? $_FILES['images']
                 : (isset($_FILES['image']) && is_array($_FILES['image']) ? $_FILES['image'] : []);
             $files = $this->images->normalizeUploadFiles($input);
-            $result = $this->images->uploadBatchForPost($postId, $files);
+            $result = $this->images->uploadBatchForPost(
+                $postId,
+                $files,
+                (int) $user['id']
+            );
 
             if (!$result['successes']) {
                 $messages = [];
@@ -91,16 +104,21 @@ final class ImageController
             return;
         }
 
-        // SECURITY-GAP R02: return the original uploaded file without re-encoding.
+        // Hardened stores an independently decoded and re-encoded public image.
         header('Content-Type: ' . $image['mime_type']);
         header('Content-Length: ' . (string) filesize($path));
+        header('Cache-Control: private, no-store, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: 0');
         header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: inline');
         readfile($path);
     }
 
     public function delete(int $postId, int $imageId): void
     {
         $user = require_active_user();
+        verify_csrf();
 
         try {
             $result = $this->images->deleteForPost($postId, $imageId, (int) $user['id']);

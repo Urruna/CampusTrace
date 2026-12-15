@@ -2,6 +2,12 @@
 
 状态：多图片、删除和自动化测试已实现；本机端到端测试 24/24 通过
 
+Hardened 分支的实现、R01/R02/R04/R05/R08/R09 对照和 24 项专项测试见
+[成员 3 图片模块 Hardened 修改记录](../hardening/member-3-images.md)。
+
+以下“Baseline 缺口”和测试说明记录的是 `baseline-v1` 历史行为；当前
+`hardened/images` 分支已按 Hardened 记录修复这些图片缺口，R03 不在本轮范围。
+
 ## 范围
 
 - 每帖保存多张 JPEG 或 PNG。
