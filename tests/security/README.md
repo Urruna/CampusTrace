@@ -32,3 +32,23 @@ php .\tests\security\test_posts.php http://192.168.111.148:8080
 - 重复举报被接受，普通用户可访问举报审核并下架（R10）。
 
 所有步骤结束后，已下架测试帖子不会出现在公开列表，详情返回 404。
+
+## 成员 2 hardened 专项测试
+
+`hardened_posts_flow.php` 用于验证 R05、R08、R10 的修复及正常业务回归。它要求 hardened 测试实例使用刚导入的 `database/02_seed.sql`，因为举报频率限制会统计同一账号最近 10 分钟内的记录。
+
+```powershell
+php .\tests\security\hardened_posts_flow.php http://127.0.0.1:8081
+```
+
+预期结果为 0 failed。脚本覆盖：
+
+- 有效 CSRF 下的发帖、编辑、结帖、举报和管理员下架；
+- 缺 CSRF 返回 400，且数据库状态不被修改；
+- 非发布者编辑返回 403；
+- 描述中的 HTML 以文本输出；
+- 重复待处理举报返回 409，超频举报返回 429 和 `Retry-After`；
+- 普通用户访问审核列表或下架返回 403，管理员操作正常；
+- 管理员审核响应带 `Cache-Control: no-store`。
+
+该脚本会新增测试帖子和举报，并把首个测试帖子下架；再次运行前应重置测试库种子。

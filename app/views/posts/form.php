@@ -12,6 +12,7 @@ declare(strict_types=1);
     <?php endif; ?>
 
     <form method="post" action="<?= h($formAction) ?>" class="post-form">
+        <?= csrf_field() ?>
         <fieldset class="form-field">
             <legend>信息类型</legend>
             <label class="choice">

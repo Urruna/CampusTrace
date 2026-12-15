@@ -167,16 +167,17 @@ final class PostRepository
                 'UPDATE posts
                  SET post_type = ?, title = ?, description = ?, category = ?, location = ?,
                      updated_at = CURRENT_TIMESTAMP
-                 WHERE id = ? AND status <> "removed"'
+                 WHERE id = ? AND owner_id = ? AND status <> "removed"'
             );
             $stmt->bind_param(
-                'sssssi',
+                'sssssii',
                 $data['post_type'],
                 $data['title'],
                 $data['description'],
                 $data['category'],
                 $data['location'],
-                $id
+                $id,
+                $data['actor_id']
             );
             $stmt->execute();
             $updated = $stmt->affected_rows >= 0;
