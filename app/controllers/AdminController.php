@@ -15,8 +15,8 @@ final class AdminController
 
     public function reports(): void
     {
-        // SECURITY-GAP R10: baseline does not enforce the admin role on this entry.
-        require_active_user();
+        $this->privateResponse();
+        require_admin();
         $status = request_string($_GET, 'status') ?? '';
         if (!in_array($status, ['pending', 'resolved', 'dismissed'], true)) {
             $status = '';
@@ -33,9 +33,9 @@ final class AdminController
 
     public function removePost(int $id): void
     {
-        $user = require_active_user();
-        // SECURITY-GAP R08: baseline accepts this write without CSRF verification.
-        // SECURITY-GAP R10: baseline does not enforce the admin role on removal.
+        $this->privateResponse();
+        $user = require_admin();
+        verify_csrf();
         $post = $this->posts->findAny($id);
         if ($post === null || $post['status'] === 'removed') {
             http_response_code(404);
@@ -56,5 +56,10 @@ final class AdminController
 
         set_flash('success', '帖子已下架，相关待处理举报已标记为已处理。');
         redirect('/admin/reports');
+    }
+
+    private function privateResponse(): void
+    {
+        header('Cache-Control: no-store');
     }
 }

@@ -57,6 +57,7 @@ declare(strict_types=1);
 
                     <?php if ($post['status'] === 'open'): ?>
                         <form method="post" action="/posts/<?= (int) $post['id'] ?>/resolve">
+                            <?= csrf_field() ?>
                             <button class="button button-primary button-small" type="submit">
                                 标记已解决
                             </button>

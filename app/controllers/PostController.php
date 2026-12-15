@@ -74,7 +74,7 @@ final class PostController
     public function store(): void
     {
         $user = require_active_user();
-        // SECURITY-GAP R08: baseline accepts this write without CSRF verification.
+        verify_csrf();
         $data = $this->validatedPostInput();
 
         if ($data['errors']) {
@@ -90,11 +90,14 @@ final class PostController
 
     public function editForm(int $id): void
     {
-        // SECURITY-GAP R05: baseline checks login/activation but not post ownership.
-        require_active_user();
+        $user = require_active_user();
         $post = $this->posts->findAny($id);
         if ($post === null || $post['status'] === 'removed') {
             $this->renderNotFound();
+            return;
+        }
+        if ((int) $post['owner_id'] !== (int) $user['id']) {
+            $this->renderForbidden($id);
             return;
         }
 
@@ -104,11 +107,14 @@ final class PostController
     public function update(int $id): void
     {
         $user = require_active_user();
-        // SECURITY-GAP R05: baseline checks login/activation but not post ownership.
-        // SECURITY-GAP R08: baseline accepts this write without CSRF verification.
+        verify_csrf();
         $post = $this->posts->findAny($id);
         if ($post === null || $post['status'] === 'removed') {
             $this->renderNotFound();
+            return;
+        }
+        if ((int) $post['owner_id'] !== (int) $user['id']) {
+            $this->renderForbidden($id);
             return;
         }
 
@@ -132,7 +138,7 @@ final class PostController
     public function resolve(int $id): void
     {
         $user = require_active_user();
-        // SECURITY-GAP R08: baseline accepts this write without CSRF verification.
+        verify_csrf();
         $post = $this->posts->findAny($id);
         if ($post === null || $post['status'] === 'removed') {
             $this->renderNotFound();
@@ -169,8 +175,7 @@ final class PostController
     public function submitReport(int $id): void
     {
         $user = require_active_user();
-        // SECURITY-GAP R08: baseline accepts this write without CSRF verification.
-        // SECURITY-GAP R10: baseline does not deduplicate or rate-limit reports.
+        verify_csrf();
         $post = $this->posts->findPublic($id);
         if ($post === null) {
             $this->renderNotFound();
@@ -213,7 +218,25 @@ final class PostController
             return;
         }
 
-        $this->reports->create($id, (int) $user['id'], $reason);
+        try {
+            $this->reports->create($id, (int) $user['id'], $reason);
+        } catch (ReportProblem $problem) {
+            $status = (int) $problem->getCode();
+            http_response_code($status);
+            if ($problem->retryAfter() !== null) {
+                header('Retry-After: ' . (string) $problem->retryAfter());
+            }
+            $view = in_array($status, [403, 404], true)
+                ? 'errors/' . $status
+                : 'errors/400';
+            render($view, [
+                'title' => '举报未提交',
+                'message' => $problem->getMessage(),
+                'backUrl' => '/posts/' . $id,
+                'backLabel' => '返回帖子详情',
+            ]);
+            return;
+        }
         set_flash('success', '举报已提交，等待审核。');
         redirect('/posts/' . $id);
     }
@@ -281,6 +304,17 @@ final class PostController
             'message' => '该帖子不存在、已下架或不可公开访问。',
             'backUrl' => '/',
             'backLabel' => '返回失物大厅',
+        ]);
+    }
+
+    private function renderForbidden(int $id): void
+    {
+        http_response_code(403);
+        render('errors/403', [
+            'title' => '无权编辑',
+            'message' => '只有帖子发布者可以编辑该帖子。',
+            'backUrl' => '/posts/' . $id,
+            'backLabel' => '返回帖子详情',
         ]);
     }
 }

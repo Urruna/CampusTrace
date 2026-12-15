@@ -14,10 +14,7 @@ declare(strict_types=1);
         <div><dt>发布者</dt><dd><?= h($post['username']) ?></dd></div>
         <div><dt>发布时间</dt><dd><?= h($post['created_at']) ?></dd></div>
     </dl>
-    <?php
-    // SECURITY-GAP R08: baseline intentionally renders the stored description as HTML.
-    ?>
-    <div class="description"><?= nl2br($post['description']) ?></div>
+    <div class="description"><?= nl2br(h($post['description'])) ?></div>
 
     <?php
     $imageId = $post['image_id'] ?? null;
@@ -30,6 +27,7 @@ declare(strict_types=1);
             <a class="button button-secondary" href="/posts/<?= (int) $post['id'] ?>/edit">编辑帖子</a>
             <?php if ($isOwner && $post['status'] === 'open'): ?>
                 <form method="post" action="/posts/<?= (int) $post['id'] ?>/resolve">
+                    <?= csrf_field() ?>
                     <button class="button button-secondary" type="submit">标记已解决</button>
                 </form>
             <?php endif; ?>
@@ -57,6 +55,7 @@ declare(strict_types=1);
             <div class="notice notice-error"><?= h($reportErrors['reason']) ?></div>
         <?php endif; ?>
         <form method="post" action="/posts/<?= (int) $post['id'] ?>/reports" class="report-form">
+            <?= csrf_field() ?>
             <label class="form-field">
                 <span>举报原因</span>
                 <textarea name="reason" rows="3" maxlength="500" required><?= h($reportReason) ?></textarea>

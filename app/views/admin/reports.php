@@ -64,6 +64,7 @@ declare(strict_types=1);
                         <td>
                             <?php if ($report['post_status'] !== 'removed'): ?>
                                 <form method="post" action="/admin/posts/<?= (int) $report['post_id'] ?>/remove">
+                                    <?= csrf_field() ?>
                                     <button class="button button-danger button-small" type="submit">下架帖子</button>
                                 </form>
                             <?php else: ?>
