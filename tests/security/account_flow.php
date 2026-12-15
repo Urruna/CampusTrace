@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 final class HttpTestClient
 {
+    private $baseUrl;
     private $cookieFile;
 
-    public function __construct()
+    public function __construct(string $baseUrl = 'http://127.0.0.1:8080')
     {
+        $this->baseUrl = rtrim($baseUrl, '/');
         $this->cookieFile = tempnam(sys_get_temp_dir(), 'campustrace_http_');
     }
 
@@ -21,7 +23,7 @@ final class HttpTestClient
     public function request(string $path, string $method = 'GET', array $data = []): array
     {
         $headers = [];
-        $ch = curl_init('http://127.0.0.1:8080' . $path);
+        $ch = curl_init($this->baseUrl . $path);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
@@ -87,6 +89,7 @@ function csrf_from(string $html): string
 }
 
 $config = require dirname(__DIR__, 2) . '/app/config.local.php';
+$baseUrl = $argv[1] ?? 'http://127.0.0.1:8080';
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $db = new mysqli(
     $config['db_host'],
@@ -125,7 +128,7 @@ $stmt->execute();
 $stmt->close();
 
 try {
-    $client = new HttpTestClient();
+    $client = new HttpTestClient($baseUrl);
 
     $page = $client->request('/register');
     assert_test($page['status'] === 200, 'GET /register returns 200');
@@ -220,11 +223,11 @@ try {
     $stmt->close();
     assert_test($aliceContact === '模拟联系方式：alice@example.test', 'contact update cannot change another user');
 
-    $anonymous = new HttpTestClient();
+    $anonymous = new HttpTestClient($baseUrl);
     $page = $anonymous->request('/account/contact');
     assert_test($page['status'] === 302 && $page['location'] === '/login', 'guest cannot open contact page');
 
-    $duplicateClient = new HttpTestClient();
+    $duplicateClient = new HttpTestClient($baseUrl);
     $page = $duplicateClient->request('/register');
     $csrf = csrf_from($page['body']);
     $page = $duplicateClient->request('/register', 'POST', [
@@ -236,7 +239,7 @@ try {
     ]);
     assert_test($page['status'] === 422, 'duplicate username is rejected');
 
-    $csrfClient = new HttpTestClient();
+    $csrfClient = new HttpTestClient($baseUrl);
     $page = $csrfClient->request('/register', 'POST', [
         'username' => 'csrf_test_' . $suffix,
         'password' => $password,
@@ -255,7 +258,7 @@ try {
     ]);
     assert_test($page['status'] === 422, 'short password is rejected');
 
-    $expiredClient = new HttpTestClient();
+    $expiredClient = new HttpTestClient($baseUrl);
     $page = $expiredClient->request('/register');
     $csrf = csrf_from($page['body']);
     $page = $expiredClient->request('/register', 'POST', [
@@ -276,13 +279,52 @@ try {
     ]);
     assert_test($page['status'] === 422, 'expired invite is rejected');
 
-    $activateCsrfClient = new HttpTestClient();
+    $activateCsrfClient = new HttpTestClient($baseUrl);
     $page = $activateCsrfClient->request('/activate', 'POST', [
         'username' => $expiredUsername,
         'invite_code' => $expiredCode,
     ]);
     assert_test($page['status'] === 400, 'activation without CSRF is rejected');
 } finally {
+    $hasThrottleTable = $db->query(
+        "SHOW TABLES LIKE 'invite_activation_throttles'"
+    )->num_rows > 0;
+    if ($hasThrottleTable) {
+        foreach ([$username, $expiredUsername] as $testUsername) {
+            $throttleKey = hash(
+                'sha256',
+                'activation|' . strtolower($testUsername) . '|127.0.0.1'
+            );
+            $stmt = $db->prepare(
+                'DELETE FROM invite_activation_throttles WHERE throttle_key = ?'
+            );
+            $stmt->bind_param('s', $throttleKey);
+            $stmt->execute();
+            $stmt->close();
+        }
+    }
+
+    $stmt = $db->prepare(
+        "DELETE FROM audit_events
+         WHERE target_type = 'invite'
+           AND target_id IN (
+               SELECT id FROM invite_codes WHERE code_hash IN (?, ?)
+           )"
+    );
+    $stmt->bind_param('ss', $codeHash, $expiredHash);
+    $stmt->execute();
+    $stmt->close();
+
+    $stmt = $db->prepare(
+        'DELETE FROM audit_events
+         WHERE actor_id IN (
+             SELECT id FROM users WHERE username IN (?, ?)
+         )'
+    );
+    $stmt->bind_param('ss', $username, $expiredUsername);
+    $stmt->execute();
+    $stmt->close();
+
     $stmt = $db->prepare('DELETE FROM invite_codes WHERE code_hash = ?');
     $stmt->bind_param('s', $codeHash);
     $stmt->execute();

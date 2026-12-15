@@ -147,14 +147,42 @@ final class AuthController
         verify_csrf();
         $username = request_string($_POST, 'username') ?? '';
         $inviteCode = request_string($_POST, 'invite_code') ?? '';
-
-        try {
-            $this->accounts()->activate($username, $inviteCode);
-        } catch (InvalidArgumentException $e) {
-            http_response_code(422);
+        $accounts = $this->accounts();
+        $throttleKey = $accounts->activationThrottleKey(
+            $username,
+            (string) ($_SERVER['REMOTE_ADDR'] ?? '')
+        );
+        $lockedUntil = $accounts->activationLockedUntil($throttleKey);
+        if ($lockedUntil !== null) {
+            $retryAfter = max(1, strtotime($lockedUntil) - time());
+            header('Retry-After: ' . $retryAfter);
+            http_response_code(429);
             render('auth/activate', [
                 'title' => '激活账号',
-                'error' => $e->getMessage(),
+                'error' => '激活尝试次数过多，请稍后再试。',
+                'username' => $username,
+                'backUrl' => '/login',
+                'backLabel' => '返回登录',
+            ]);
+            return;
+        }
+
+        try {
+            $accounts->activate($username, $inviteCode);
+        } catch (InvalidArgumentException $e) {
+            $lockedUntil = $accounts->recordActivationFailure($throttleKey);
+            if ($lockedUntil !== null) {
+                $retryAfter = max(1, strtotime($lockedUntil) - time());
+                header('Retry-After: ' . $retryAfter);
+                http_response_code(429);
+                $message = '激活尝试次数过多，请稍后再试。';
+            } else {
+                http_response_code(422);
+                $message = $e->getMessage();
+            }
+            render('auth/activate', [
+                'title' => '激活账号',
+                'error' => $message,
                 'username' => $username,
                 'backUrl' => '/login',
                 'backLabel' => '返回登录',
@@ -172,6 +200,7 @@ final class AuthController
             return;
         }
 
+        $accounts->clearActivationFailures($throttleKey);
         unset($_SESSION['_pending_activation_username']);
         set_flash('success', '账号已经激活，请登录。');
         redirect('/login');

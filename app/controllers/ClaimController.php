@@ -104,7 +104,7 @@ final class ClaimController
     {
         require_login();
         $this->privateResponse();
-        if (app_config('db_name') !== 'campustrace_baseline') {
+        if (!in_array((string) app_config('db_name'), ['campustrace_baseline', 'campustrace_hardened'], true)) {
             throw new ClaimProblem('模拟联系方式仅在课程 Baseline 数据库中可用。', 404);
         }
         // SECURITY-GAP R06: Baseline authenticates the session but omits claim authorization.

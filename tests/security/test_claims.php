@@ -14,7 +14,7 @@ $base = rtrim($argv[1] ?? 'http://127.0.0.1:8080', '/');
 $host = parse_url($base, PHP_URL_HOST);
 $privateV4 = is_string($host) && preg_match('/\A(?:10\.|127\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/', $host)
     && filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4);
-if (app_config('db_name') !== 'campustrace_baseline'
+if (!in_array((string) app_config('db_name'), ['campustrace_baseline', 'campustrace_hardened'], true)
     || parse_url($base, PHP_URL_SCHEME) !== 'http' || ($host !== 'localhost' && !$privateV4)) {
     fwrite(STDERR, "Use a local Baseline instance and its simulated database.\n");
     exit(1);
@@ -78,7 +78,7 @@ function claim_test_login($client, string $base, string $username): string
     if ($login['code'] !== 302 || $login['path'] !== '/') {
         throw new RuntimeException('Could not log in with the seeded demo user ' . $username);
     }
-    return claim_test_token(claim_test_request($client, $base, '/'));
+    return claim_test_token(claim_test_request($client, $base, '/account'));
 }
 
 function claim_test_sql(string $sql, string $types, ...$values): mysqli_stmt

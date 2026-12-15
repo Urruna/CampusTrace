@@ -7,6 +7,7 @@ require_once CAMPUS_APP . '/models/PostRepository.php';
 require_once CAMPUS_APP . '/models/ReportRepository.php';
 require_once CAMPUS_APP . '/models/Claim.php';
 require_once CAMPUS_APP . '/controllers/AuthController.php';
+require_once CAMPUS_APP . '/controllers/InviteAdminController.php';
 require_once CAMPUS_APP . '/controllers/PostController.php';
 require_once CAMPUS_APP . '/controllers/AdminController.php';
 require_once CAMPUS_APP . '/controllers/ClaimController.php';
@@ -91,6 +92,25 @@ try {
 
     if ($method === 'GET' && $path === '/account') {
         $auth->showAccount();
+        return;
+    }
+
+    if ($method === 'GET' && $path === '/admin/invites') {
+        $controller = new InviteAdminController();
+        $controller->index();
+        return;
+    }
+
+    if ($method === 'POST' && $path === '/admin/invites') {
+        $controller = new InviteAdminController();
+        $controller->create();
+        return;
+    }
+
+    if ($method === 'POST'
+        && preg_match('#^/admin/invites/(\d+)/revoke$#', $path, $inviteRevoke)) {
+        $controller = new InviteAdminController();
+        $controller->revoke((int) $inviteRevoke[1]);
         return;
     }
 
