@@ -347,10 +347,12 @@ try {
             [['path' => $case['path'], 'name' => $case['name']]],
             $ownerToken
         );
+        $galleryCount = count(hardened_image_gallery($postId));
         hardened_image_expect(
             in_array($response['code'], [400, 413], true)
-            && count(hardened_image_gallery($postId)) === 0,
+            && $galleryCount === 0,
             $case['label'] . ' is rejected without metadata'
+            . ' (status=' . $response['code'] . ', gallery=' . $galleryCount . ')'
         );
     }
     $directImages = new ImageService(

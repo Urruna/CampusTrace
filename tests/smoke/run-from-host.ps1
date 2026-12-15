@@ -1,5 +1,7 @@
 param(
-    [string]$BaseUrl = "http://192.168.111.148:8080"
+    [string]$BaseUrl = "http://192.168.111.148:8080",
+    [ValidateSet("baseline", "hardened")]
+    [string]$Environment = "baseline"
 )
 
 $ErrorActionPreference = "Stop"
@@ -94,11 +96,46 @@ Assert-True ($contactPage.Content -match 'class="back-link" href="/account"') "c
 $claimPage = Invoke-WebRequest -Uri "$BaseUrl/claims/1" -WebSession $session -UseBasicParsing -TimeoutSec 10
 Assert-True ($claimPage.Content -match 'class="back-link" href="/posts/1/claims"') "owner claim detail returns to claim inbox"
 
-$claimContactPage = Invoke-WebRequest -Uri "$BaseUrl/claims/1/contact" -WebSession $session -UseBasicParsing -TimeoutSec 10
-Assert-True ($claimContactPage.Content -match 'class="back-link" href="/claims/1"') "claim contact returns to claim detail"
+if ($Environment -eq "baseline") {
+    $claimContactPage = Invoke-WebRequest -Uri "$BaseUrl/claims/1/contact" -WebSession $session -UseBasicParsing -TimeoutSec 10
+    Assert-True ($claimContactPage.Content -match 'class="back-link" href="/claims/1"') "baseline claim contact returns to claim detail"
+} else {
+    try {
+        Invoke-WebRequest -Uri "$BaseUrl/claims/1/contact" -WebSession $session -UseBasicParsing -TimeoutSec 10 | Out-Null
+        Assert-True $false "hardened unauthorized claim contact is denied"
+    } catch {
+        Assert-True ([int]$_.Exception.Response.StatusCode -eq 404) "hardened unauthorized claim contact is denied"
+    }
+}
 
-$reportsPage = Invoke-WebRequest -Uri "$BaseUrl/admin/reports" -WebSession $session -UseBasicParsing -TimeoutSec 10
-Assert-True ($reportsPage.Content -match 'class="back-link" href="/"') "admin reports renders back navigation"
+if ($Environment -eq "baseline") {
+    $reportsPage = Invoke-WebRequest -Uri "$BaseUrl/admin/reports" -WebSession $session -UseBasicParsing -TimeoutSec 10
+    Assert-True ($reportsPage.Content -match 'class="back-link" href="/"') "admin reports renders back navigation"
+} else {
+    try {
+        Invoke-WebRequest -Uri "$BaseUrl/admin/reports" -WebSession $session -UseBasicParsing -TimeoutSec 10 | Out-Null
+        Assert-True $false "hardened ordinary user cannot access admin reports"
+    } catch {
+        Assert-True ([int]$_.Exception.Response.StatusCode -eq 403) "hardened ordinary user cannot access admin reports"
+    }
+
+    $adminSession = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    $adminLoginPage = Invoke-WebRequest -Uri "$BaseUrl/login" -WebSession $adminSession -UseBasicParsing -TimeoutSec 10
+    $adminCsrf = [regex]::Match($adminLoginPage.Content, 'name="_csrf" value="([^"]+)"').Groups[1].Value
+    Invoke-WebRequest `
+        -Uri "$BaseUrl/login" `
+        -Method Post `
+        -WebSession $adminSession `
+        -Body @{
+            _csrf = $adminCsrf
+            username = "admin"
+            password = "CampusTrace!Demo2026"
+        } `
+        -UseBasicParsing `
+        -TimeoutSec 10 | Out-Null
+    $adminReportsPage = Invoke-WebRequest -Uri "$BaseUrl/admin/reports" -WebSession $adminSession -UseBasicParsing -TimeoutSec 10
+    Assert-True ($adminReportsPage.Content -match 'class="back-link" href="/"') "hardened admin reports renders back navigation"
+}
 
 $logoutCsrf = [regex]::Match($accountPage.Content, 'name="_csrf" value="([^"]+)"').Groups[1].Value
 $logoutPage = Invoke-WebRequest `

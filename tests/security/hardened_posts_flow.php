@@ -198,7 +198,7 @@ try {
     $missingCsrfSearch = $alice->get('/?q=' . rawurlencode($missingTitle));
     check(
         $missingCsrf['status'] === 400
-        && strpos($missingCsrfSearch['body'], $missingTitle) === false,
+        && strpos($missingCsrfSearch['body'], 'class="post-card') === false,
         'R08 缺少 CSRF 的发帖请求返回 400 且不写入数据',
         'status=' . $missingCsrf['status']
     );
