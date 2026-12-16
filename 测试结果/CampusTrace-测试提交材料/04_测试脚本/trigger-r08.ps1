@@ -25,12 +25,12 @@ $php = 'D:/phpstudy_pro/Extensions/php/php7.3.4nts/php.exe'
 if (-not (Test-Path -LiteralPath $php)) {
     $command = Get-Command php.exe -ErrorAction SilentlyContinue
     if (-not $command) {
-        throw 'php.exe was not found. Edit $php in trigger-r09.ps1.'
+        throw 'php.exe was not found. Edit $php in trigger-r08.ps1.'
     }
     $php = $command.Source
 }
 
-$trigger = Join-Path $PSScriptRoot 'r09-trigger.php'
+$trigger = Join-Path $PSScriptRoot 'r08-trigger.php'
 if ($Cleanup) {
     if ($PostId -le 0) {
         throw 'Use -Cleanup with -PostId <post-id>'

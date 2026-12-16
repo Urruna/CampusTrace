@@ -92,11 +92,11 @@
 
 ## Baseline 风险
 
-- 每个保留缺口必须使用 `R01` 至 `R10` 编号。
+- 每个保留缺口必须使用 `R01` 至 `R09` 编号。
 - 代码中的缺口使用如下格式注释：
 
 ```php
-// SECURITY-GAP R05: baseline intentionally checks login only.
+// SECURITY-GAP R04: baseline intentionally checks login only.
 ```
 
 - 每个缺口必须有明确复现条件。

@@ -2,29 +2,29 @@
 
 declare(strict_types=1);
 
-// R09 手工取证夹具：模拟“图片元数据已写入、但文件移动失败”的故障。
+// R08 手工取证夹具：模拟“图片元数据已写入、但文件移动失败”的故障。
 // 只在本地 Baseline 数据库使用；创建一条临时帖子后保留现场，供浏览器截图。
 // 用法：
-//   php r09-trigger.php <CampusTrace项目根目录> <一张有效PNG>
-//   php r09-trigger.php cleanup <CampusTrace项目根目录> <帖子ID>
+//   php r08-trigger.php <CampusTrace项目根目录> <一张有效PNG>
+//   php r08-trigger.php cleanup <CampusTrace项目根目录> <帖子ID>
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit;
 }
 
-function r09_fail(string $message): void
+function r08_fail(string $message): void
 {
-    fwrite(STDERR, 'R09 fixture: ' . $message . PHP_EOL);
+    fwrite(STDERR, 'R08 fixture: ' . $message . PHP_EOL);
     exit(1);
 }
 
-function r09_prepare_session(): void
+function r08_prepare_session(): void
 {
     // The CLI php.ini used by the course environment may point at a session
     // directory the web process owns. The CLI fixture does not use a login
     // session, so point it at a private temporary directory before bootstrap.
-    $dir = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'campustrace-r09-sessions';
+    $dir = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'campustrace-r08-sessions';
     if (!is_dir($dir)) {
         @mkdir($dir, 0700, true);
     }
@@ -38,14 +38,14 @@ if ($mode === 'cleanup') {
     $appRoot = $argv[2] ?? '';
     $postId = (int) ($argv[3] ?? 0);
     if ($appRoot === '' || $postId <= 0 || !is_file($appRoot . '/app/bootstrap.php')) {
-        r09_fail('usage: php r09-trigger.php cleanup <app-root> <post-id>');
+        r08_fail('usage: php r08-trigger.php cleanup <app-root> <post-id>');
     }
 
-    r09_prepare_session();
+    r08_prepare_session();
     require_once $appRoot . '/app/bootstrap.php';
     session_write_close();
     if (app_config('db_name') !== 'campustrace_baseline') {
-        r09_fail('refuse to clean a non-baseline database');
+        r08_fail('refuse to clean a non-baseline database');
     }
 
     $rows = db()->prepare('SELECT storage_name FROM post_images WHERE post_id = ?');
@@ -77,26 +77,26 @@ if ($mode === 'cleanup') {
 $appRoot = $argv[1] ?? '';
 $pngPath = $argv[2] ?? '';
 if ($appRoot === '' || $pngPath === '' || !is_file($appRoot . '/app/bootstrap.php') || !is_file($pngPath)) {
-    r09_fail('usage: php r09-trigger.php <app-root> <valid-png>');
+    r08_fail('usage: php r08-trigger.php <app-root> <valid-png>');
 }
 
-r09_prepare_session();
+r08_prepare_session();
 require_once $appRoot . '/app/bootstrap.php';
 require_once CAMPUS_APP . '/services/ImageService.php';
 session_write_close();
 
 if (app_config('db_name') !== 'campustrace_baseline') {
-    r09_fail('refuse to run outside the campustrace_baseline database');
+    r08_fail('refuse to run outside the campustrace_baseline database');
 }
 
 $owner = db()->query("SELECT id FROM users WHERE username = 'alice'")->fetch_assoc();
 if (!$owner) {
-    r09_fail('seed user alice is missing');
+    r08_fail('seed user alice is missing');
 }
 
-$title = 'R09 图片写入失败测试 ' . date('Ymd-His');
+$title = 'R08 图片写入失败测试 ' . date('Ymd-His');
 $description = '故障注入：文件移动失败后，Baseline 仍保留了图片记录和封面引用。';
-$category = 'R09测试';
+$category = 'R08测试';
 $location = '实验环境';
 $ownerId = (int) $owner['id'];
 
@@ -123,7 +123,7 @@ $service = new ImageService(
 );
 
 $result = $service->uploadBatchForPost($postId, [[
-    'name' => 'r09-failure.png',
+    'name' => 'r08-failure.png',
     'error' => UPLOAD_ERR_OK,
     'tmp_name' => $pngPath,
     'size' => filesize($pngPath),
@@ -132,12 +132,12 @@ $result = $service->uploadBatchForPost($postId, [[
 $post = db()->query('SELECT id, current_image_id, status FROM posts WHERE id = ' . $postId)->fetch_assoc();
 $image = db()->query('SELECT id, storage_name, width, height FROM post_images WHERE post_id = ' . $postId . ' ORDER BY id LIMIT 1')->fetch_assoc();
 if (!$post || !$image) {
-    r09_fail('fixture did not leave a post image row; check the application version');
+    r08_fail('fixture did not leave a post image row; check the application version');
 }
 
 $storagePath = rtrim((string) app_config('storage_dir'), '/\\') . DIRECTORY_SEPARATOR . basename((string) $image['storage_name']);
 
-echo 'R09 fixture created' . PHP_EOL;
+echo 'R08 fixture created' . PHP_EOL;
 echo 'post_id=' . $postId . PHP_EOL;
 echo 'post_url=' . rtrim((string) app_config('app_url'), '/') . '/posts/' . $postId . PHP_EOL;
 echo 'post_title=' . $title . PHP_EOL;
@@ -147,4 +147,4 @@ echo 'storage_name=' . (string) $image['storage_name'] . PHP_EOL;
 echo 'image_file_exists=' . (is_file($storagePath) ? 'YES' : 'NO') . PHP_EOL;
 echo 'upload_successes=' . count($result['successes']) . PHP_EOL;
 echo 'upload_failures=' . count($result['failures']) . PHP_EOL;
-echo 'cleanup_command=php r09-trigger.php cleanup "' . $appRoot . '" ' . $postId . PHP_EOL;
+echo 'cleanup_command=php r08-trigger.php cleanup "' . $appRoot . '" ' . $postId . PHP_EOL;
